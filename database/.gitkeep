@@ -1,0 +1,1 @@
+# Keeps the central SQLite database directory tracked while ignoring *.sqlite files.

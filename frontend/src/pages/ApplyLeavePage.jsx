@@ -1,0 +1,290 @@
+import React, { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Send, Save, AlertCircle, CalendarDays } from 'lucide-react';
+import DashboardLayout from '../layouts/DashboardLayout';
+import api, { extractErrorMessage } from '../services/api';
+
+function computeInclusiveDays(start, end) {
+  if (!start || !end) return 0;
+  const s = Date.parse(`${start}T00:00:00Z`);
+  const e = Date.parse(`${end}T00:00:00Z`);
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return 0;
+  return Math.round((e - s) / 86400000) + 1;
+}
+
+export default function ApplyLeavePage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get('edit');
+
+  const [categories, setCategories] = useState([]);
+  const [balances, setBalances] = useState([]);
+  const [form, setForm] = useState({
+    category_id: '',
+    start_date: '',
+    end_date: '',
+    reason: '',
+    contact_during_leave: '',
+  });
+  const [editingApp, setEditingApp] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const [catRes, balRes] = await Promise.all([
+          api.get('/applications/categories'),
+          api.get('/applications/balances'),
+        ]);
+        const cats = catRes.data.categories || [];
+        setCategories(cats);
+        setBalances(balRes.data.balances || []);
+
+        if (editId) {
+          const appRes = await api.get(`/applications/${editId}`);
+          const app = appRes.data.application;
+          setEditingApp(app);
+          setForm({
+            category_id: String(app.category_id),
+            start_date: app.start_date,
+            end_date: app.end_date,
+            reason: app.reason,
+            contact_during_leave: app.contact_during_leave,
+          });
+        } else if (cats.length > 0) {
+          setForm((prev) => ({ ...prev, category_id: String(cats[0].id) }));
+        }
+      } catch (err) {
+        setError(extractErrorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [editId]);
+
+  const totalDays = computeInclusiveDays(form.start_date, form.end_date);
+  const selectedBalance = balances.find((b) => String(b.category_id) === String(form.category_id));
+  const selectedCategory = categories.find((c) => String(c.id) === String(form.category_id));
+
+  const handleSubmit = async (saveAsDraft) => {
+    setError('');
+    if (!form.category_id || !form.start_date || !form.end_date || !form.reason.trim() || !form.contact_during_leave.trim()) {
+      setError('Please complete all required fields.');
+      return;
+    }
+    if (totalDays <= 0) {
+      setError('End date must be on or after start date.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let targetAppId = null;
+      if (editingApp) {
+        const res = await api.put(`/applications/${editingApp.id}`, {
+          ...form,
+          category_id: Number(form.category_id),
+          resubmit: !saveAsDraft,
+        });
+        targetAppId = res.data.application.id;
+      } else {
+        const res = await api.post('/applications', {
+          ...form,
+          category_id: Number(form.category_id),
+          save_as_draft: saveAsDraft,
+        });
+        targetAppId = res.data.application.id;
+      }
+      navigate(`/personnel/applications/${targetAppId}`);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <DashboardLayout
+      title={editingApp ? `Update & Resubmit (${editingApp.application_id})` : 'Apply for Leave'}
+      subtitle="Submit a new leave application or save as draft before verification"
+    >
+      {loading ? (
+        <div className="bg-white rounded-xl border border-army-gray/50 p-8 text-center text-sm text-army-dark/70">
+          Loading leave categories and balances...
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
+            {error && (
+              <div className="mb-5 rounded-xl bg-army-dark/5 border border-army-dark/30 px-4 py-3 flex items-start gap-2.5 text-sm text-army-dark">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSubmit(false);
+              }}
+              className="space-y-5"
+            >
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                  Leave Category *
+                </label>
+                <select
+                  value={form.category_id}
+                  onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray bg-white text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                >
+                  {categories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name} ({cat.code})
+                    </option>
+                  ))}
+                </select>
+                {selectedCategory?.description && (
+                  <p className="text-xs text-army-dark/65 mt-1.5">{selectedCategory.description}</p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                    Start Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={form.start_date}
+                    onChange={(e) => setForm({ ...form, start_date: e.target.value })}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                    End Date *
+                  </label>
+                  <input
+                    type="date"
+                    value={form.end_date}
+                    min={form.start_date || undefined}
+                    onChange={(e) => setForm({ ...form, end_date: e.target.value })}
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F6F7F4] border border-army-gray/50 px-4 py-3 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm text-army-dark">
+                  <CalendarDays className="w-4 h-4 text-army-mossDark" />
+                  <span>Calculated Leave Duration:</span>
+                </div>
+                <span className="text-sm font-bold text-army-mossDark">
+                  {totalDays > 0 ? `${totalDays} day(s)` : 'Select valid dates'}
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                  Reason for Leave *
+                </label>
+                <textarea
+                  rows={4}
+                  value={form.reason}
+                  onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                  placeholder="Provide clear details and any reference numbers requested by unit policy..."
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                  Contact Information & Address During Leave *
+                </label>
+                <input
+                  type="text"
+                  value={form.contact_during_leave}
+                  onChange={(e) => setForm({ ...form, contact_during_leave: e.target.value })}
+                  placeholder="Phone number and leave station / residential address"
+                  required
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-army-gray/40">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleSubmit(true)}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-army-gray text-army-dark hover:bg-army-gray/20 text-sm font-semibold transition-colors disabled:opacity-60"
+                >
+                  <Save className="w-4 h-4" />
+                  Save as Draft
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-army-mossDark hover:bg-army-dark text-white text-sm font-semibold transition-colors disabled:opacity-60"
+                >
+                  <Send className="w-4 h-4" />
+                  {submitting
+                    ? 'Submitting...'
+                    : editingApp
+                    ? 'Update & Resubmit Application'
+                    : 'Submit Application'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Right Panel: Selected Balance & Rules */}
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
+              <h3 className="text-sm font-bold text-army-dark mb-3">Selected Category Summary</h3>
+              {selectedBalance ? (
+                <div className="space-y-2.5 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-army-dark/65">Entitled ({selectedBalance.year}):</span>
+                    <span className="font-semibold">{selectedBalance.entitled_days} days</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-army-dark/65">Used:</span>
+                    <span className="font-semibold">{selectedBalance.used_days} days</span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-army-gray/40">
+                    <span className="font-semibold text-army-dark">Available Balance:</span>
+                    <span className="font-bold text-army-mossDark">{selectedBalance.remaining_days} days</span>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-xs text-army-dark/65">
+                  Balance record will follow unit administrator configuration.
+                </p>
+              )}
+
+              {selectedCategory && selectedCategory.max_consecutive_days > 0 && (
+                <p className="mt-3 text-xs text-army-dark/70 bg-[#F6F7F4] rounded-lg p-2.5 border border-army-gray/40">
+                  Max consecutive days per request: <strong>{selectedCategory.max_consecutive_days} days</strong>
+                </p>
+              )}
+            </div>
+
+            <div className="bg-army-dark text-white rounded-2xl p-5 text-xs space-y-2">
+              <p className="font-bold uppercase tracking-wider text-army-gray">Workflow Overview</p>
+              <p className="leading-relaxed text-white/85">
+                Once submitted, your application receives a unique ID and enters Unit Administrative Staff verification. After verification, it is sequentially forwarded to designated approving officers, and you can inspect every stage in the Visual Approval Chain Tracker.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </DashboardLayout>
+  );
+}

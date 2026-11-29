@@ -1,0 +1,345 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Send,
+  Edit3,
+  Ban,
+  Printer,
+  MessageSquare,
+  AlertCircle,
+  XCircle,
+} from 'lucide-react';
+import DashboardLayout from '../layouts/DashboardLayout';
+import StatusBadge from '../components/StatusBadge';
+import ApprovalChainTracker from '../components/ApprovalChainTracker';
+import ConfirmDialog from '../components/ConfirmDialog';
+import RejectionReasonModal from '../components/RejectionReasonModal';
+import api, { extractErrorMessage } from '../services/api';
+import { formatDate, formatDateTime, formatRole } from '../utils/formatters';
+import { useAuth } from '../context/AuthContext';
+
+export default function ApplicationDetailsPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const [application, setApplication] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [actionLoading, setActionLoading] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [rejectionBannerModalOpen, setRejectionBannerModalOpen] = useState(false);
+
+  const loadDetails = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`/applications/${id}`);
+      setApplication(res.data.application);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadDetails();
+  }, [loadDetails]);
+
+  const handleSubmitDraft = async () => {
+    setActionLoading(true);
+    try {
+      const res = await api.post(`/applications/${application.id}/submit`);
+      setApplication(res.data.application);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    setActionLoading(true);
+    try {
+      const res = await api.post(`/applications/${application.id}/cancel`);
+      setApplication(res.data.application);
+      setCancelOpen(false);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const isOwner = application && user && application.applicant_user_id === user.id;
+  const canCancel =
+    isOwner &&
+    ['Draft', 'Submitted', 'Under Verification', 'Forwarded for Approval', 'Correction Required'].includes(
+      application.status
+    );
+  const canEdit = isOwner && ['Draft', 'Correction Required'].includes(application?.status);
+  const rejectedAssignments = (application?.assignments || []).filter(
+    (a) => a.decision_status === 'Rejected'
+  );
+
+  return (
+    <DashboardLayout
+      title={application ? `Application ${application.application_id}` : 'Leave Application Details'}
+      subtitle="Application summary, visual approval-chain tracker, and remarks history"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-army-gray text-army-dark hover:bg-army-gray/20 text-sm font-medium"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-army-gray text-army-dark hover:bg-army-gray/20 text-sm font-medium"
+          >
+            <Printer className="w-4 h-4" />
+            Print
+          </button>
+        </div>
+      }
+    >
+      {loading ? (
+        <div className="bg-white rounded-xl border border-army-gray/50 p-8 text-center text-sm text-army-dark/65">
+          Loading application details...
+        </div>
+      ) : error && !application ? (
+        <div className="bg-white rounded-xl border border-army-dark/30 p-6 text-sm text-army-dark">
+          {error}
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {error && (
+            <div className="rounded-xl bg-army-dark/5 border border-army-dark/30 px-4 py-3 flex items-start gap-2.5 text-sm text-army-dark">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Status Banner for Rejection or Correction */}
+          {application.status === 'Rejected' && rejectedAssignments.length > 0 && (
+            <div className="rounded-2xl border border-army-dark bg-army-dark text-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <XCircle className="w-5 h-5 shrink-0 mt-0.5 text-army-gray" />
+                <div>
+                  <p className="text-sm font-bold">This leave application was declined</p>
+                  <p className="text-xs text-white/80 mt-0.5">
+                    Click the declined officer card below or open the rejection reason modal to inspect full details.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectionBannerModalOpen(true)}
+                className="px-4 py-2 rounded-xl bg-white text-army-dark hover:bg-army-gray/20 text-xs font-bold transition-colors"
+              >
+                View Rejection Reason
+              </button>
+            </div>
+          )}
+
+          {application.status === 'Correction Required' && isOwner && (
+            <div className="rounded-2xl border border-army-reseda bg-army-moss/20 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-army-dark" />
+                <div>
+                  <p className="text-sm font-bold text-army-dark">Correction Requested by Approving Officer</p>
+                  <p className="text-xs text-army-dark/80 mt-0.5">
+                    Review the officer&apos;s remarks on the highlighted card below, then update and resubmit your application.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to={`/personnel/apply?edit=${application.id}`}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-army-mossDark text-white hover:bg-army-dark text-xs font-bold transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit & Resubmit
+              </Link>
+            </div>
+          )}
+
+          {/* Application Metadata Card */}
+          <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm print-container">
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-army-gray/40">
+              <div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono text-lg font-bold text-army-mossDark">
+                    {application.application_id}
+                  </span>
+                  <StatusBadge status={application.status} />
+                </div>
+                <p className="text-xs text-army-dark/70 mt-1">
+                  Submitted: {formatDateTime(application.submitted_at)} · Workflow:{' '}
+                  {application.workflow_name || 'Pending Staff Assignment'}
+                </p>
+              </div>
+
+              {isOwner && (
+                <div className="flex flex-wrap items-center gap-2 no-print">
+                  {application.status === 'Draft' && (
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={handleSubmitDraft}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-army-mossDark hover:bg-army-dark text-white text-xs font-semibold"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Submit Application
+                    </button>
+                  )}
+                  {canEdit && (
+                    <Link
+                      to={`/personnel/apply?edit=${application.id}`}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-army-mossDark text-army-mossDark hover:bg-army-mossDark hover:text-white text-xs font-semibold transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit Application
+                    </Link>
+                  )}
+                  {canCancel && (
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setCancelOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-army-dark/40 text-army-dark hover:bg-army-dark hover:text-white text-xs font-semibold transition-colors"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      Cancel Application
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-5 text-sm">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Applicant</dt>
+                <dd className="font-bold text-army-dark mt-0.5">{application.applicant_name}</dd>
+                <dd className="text-xs text-army-dark/70">
+                  {application.applicant_personnel_id} · {application.applicant_designation}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Unit / Department</dt>
+                <dd className="font-semibold text-army-dark mt-0.5">{application.applicant_unit}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Leave Type</dt>
+                <dd className="font-semibold text-army-dark mt-0.5">
+                  {application.category_name} ({application.category_code})
+                </dd>
+                {application.balance && (
+                  <dd className="text-xs text-army-dark/70">
+                    Remaining balance: {application.balance.remaining_days} days
+                  </dd>
+                )}
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Leave Dates</dt>
+                <dd className="font-semibold text-army-dark mt-0.5">
+                  {formatDate(application.start_date)} – {formatDate(application.end_date)}
+                </dd>
+                <dd className="text-xs font-bold text-army-mossDark">{application.total_days} day(s)</dd>
+              </div>
+            </dl>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5 pt-5 border-t border-army-gray/35 text-sm">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-army-dark/60 mb-1">
+                  Reason for Leave
+                </p>
+                <div className="rounded-xl bg-[#F6F7F4] border border-army-gray/40 p-3.5 text-army-dark leading-relaxed">
+                  {application.reason}
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-army-dark/60 mb-1">
+                  Contact Information During Leave
+                </p>
+                <div className="rounded-xl bg-[#F6F7F4] border border-army-gray/40 p-3.5 text-army-dark leading-relaxed">
+                  {application.contact_during_leave}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Visual Approval Chain Tracker */}
+          <ApprovalChainTracker
+            assignments={application.assignments}
+            applicationStatus={application.status}
+            correctionActionSlot={
+              canEdit ? (
+                <Link
+                  to={`/personnel/apply?edit=${application.id}`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold border border-army-mossDark text-army-mossDark hover:bg-army-mossDark hover:text-white transition-colors"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  Edit & Resubmit
+                </Link>
+              ) : null
+            }
+          />
+
+          {/* Remarks & Activity Log */}
+          <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-4">
+              <MessageSquare className="w-4 h-4 text-army-mossDark" />
+              <h3 className="text-base font-bold text-army-dark">Verification & Officer Remarks Log</h3>
+            </div>
+
+            {(!application.remarks || application.remarks.length === 0) ? (
+              <p className="text-sm text-army-dark/65">No remarks recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {application.remarks.map((rem) => (
+                  <div key={rem.id} className="rounded-xl border border-army-gray/45 bg-[#F6F7F4] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span className="font-bold text-army-dark">{rem.author_name}</span>
+                        <span className="mx-1.5 text-army-gray">·</span>
+                        <span className="text-army-dark/70">{formatRole(rem.author_role)}</span>
+                        <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-army-moss/25 text-army-dark">
+                          {rem.remark_type.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <span className="text-army-dark/60">{formatDateTime(rem.created_at)}</span>
+                    </div>
+                    <p className="text-sm text-army-dark mt-2 whitespace-pre-wrap">{rem.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <ConfirmDialog
+            isOpen={cancelOpen}
+            onClose={() => setCancelOpen(false)}
+            onConfirm={handleCancel}
+            loading={actionLoading}
+            title="Cancel Leave Application"
+            message={`Are you sure you want to cancel leave application ${application.application_id}? This action will record the cancellation in the audit log.`}
+            confirmLabel="Yes, Cancel Application"
+          />
+
+          <RejectionReasonModal
+            isOpen={rejectionBannerModalOpen}
+            onClose={() => setRejectionBannerModalOpen(false)}
+            selectedAssignment={rejectedAssignments[0]}
+            allRejections={rejectedAssignments}
+          />
+        </div>
+      )}
+    </DashboardLayout>
+  );
+}
