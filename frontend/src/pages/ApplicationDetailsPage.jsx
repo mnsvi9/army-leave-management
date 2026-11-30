@@ -396,7 +396,6 @@ export default function ApplicationDetailsPage() {
         onClose={() => setCertOpen(false)}
       />
     )}
-<<<<<<< HEAD
 
     {/* Applicant Profile Modal */}
     {application && (
@@ -414,8 +413,6 @@ export default function ApplicationDetailsPage() {
         }}
       />
     )}
-=======
     </>
->>>>>>> origin/main
   );
 }
