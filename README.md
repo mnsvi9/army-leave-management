@@ -6,9 +6,23 @@
 
 ## 1. Architecture Overview
 
-- **Frontend (`frontend/`)**: React 18 + Vite + Tailwind CSS using a restrained administrative palette (`#2B310A`, `#4B5320`, `#6A7337`, `#929A68`, `#AEB3B8`). Automatically resolves the host computer's LAN IPv4 address for API calls (`http://<window.location.hostname>:5000/api`) unless overridden by `VITE_API_BASE_URL`.
-- **Backend (`backend/`)**: Node.js + Express REST API listening on `0.0.0.0:5000`, using `bcrypt` password hashing, JWT authentication, strict server-side Role-Based Access Control (RBAC), and audit logging.
-- **Central Database (`database/leave_management.sqlite`)**: Single central SQLite database managed exclusively by the host backend server (`WAL` mode + `PRAGMA foreign_keys = ON`). All LAN client computers read and write to this single database through the backend REST API.
+One computer on the LAN is the **host**. It runs a single Node.js server that does everything:
+
+```
+ Any device on the LAN (browser)
+        │  http://<HOST-IP>:5050
+        ▼
+ Host computer ── Node.js server (0.0.0.0:5050)
+                   ├─ /        → built React frontend (frontend/dist)
+                   ├─ /api/*   → Express REST API (JWT + RBAC + audit log)
+                   └─ database/leave_management.sqlite  (central database)
+```
+
+- **Frontend (`frontend/`)**: React 18 + Vite + Tailwind CSS. Calls the API at `/api` on the same address it was opened from, so it works from any LAN IP with no configuration.
+- **Backend (`backend/`)**: Node.js + Express on `0.0.0.0:5050`. Serves the built frontend and the API from one port, with `bcrypt` password hashing, JWT auth, server-side RBAC and audit logging.
+- **Central database (`database/leave_management.sqlite`)**: one SQLite file on the host (WAL mode, foreign keys on). It is created and seeded automatically the first time the server starts. Every LAN client reads and writes it through the API; nothing needs to be installed on client devices.
+
+> Port **5050** is used instead of 5000 because macOS reserves 5000 for AirPlay Receiver. Change `PORT` in `backend/.env` if 5050 is taken.
 
 ---
 
@@ -32,108 +46,84 @@ When the backend starts for the first time, it initializes `database/leave_manag
 
 ---
 
-## 3. Windows Setup & Installation
+## 3. Setup on the Host Computer (Windows, macOS or Linux)
 
 ### Prerequisites
 
-- **Node.js** (LTS v18, v20, or v22 recommended) with `npm`
-- Windows 10 / Windows 11 on the host computer
+- **Node.js 22 LTS or newer** with `npm` (needed by `better-sqlite3` v13)
 
-### Step 1: Configure Environment Files
+### One-time install
 
-Open PowerShell in `C:\Users\manas\OneDrive\Desktop\Leave Management System\army-leave-management`:
+From the `army-leave-management` folder:
 
-```powershell
-Copy-Item backend\.env.example backend\.env
-Copy-Item frontend\.env.example frontend\.env
+```bash
+npm run setup
 ```
 
-Edit `backend\.env` and replace `JWT_SECRET` with a strong random string before LAN use.
+This installs backend and frontend dependencies and creates `backend/.env` and `frontend/.env` (with a random `JWT_SECRET`).
 
-### Step 2: Install Dependencies
+### Start the LAN server
 
-```powershell
-cd backend
-npm install
-cd ..\frontend
-npm install
-cd ..
-```
-
-*(Optional)* To re-seed the database from scratch at any time:
-
-```powershell
-cd backend
-npm run seed -- --force
-cd ..
-```
-
-### Step 3: Start Backend & Frontend Servers
-
-**Option A — Two PowerShell terminals:**
-
-Terminal 1 (Backend on `0.0.0.0:5000`):
-```powershell
-cd backend
+```bash
 npm start
 ```
 
-Terminal 2 (Frontend on `0.0.0.0:5173`):
-```powershell
-cd frontend
+This builds the frontend and starts the single server. The console prints the addresses to open, e.g.:
+
+```
+Army Leave Management server listening on http://0.0.0.0:5050
+  - This computer: http://localhost:5050
+Open from any device on the same LAN:
+  - [en0] http://192.168.1.10:5050
+```
+
+Shortcuts: double-click **`start-lan.bat`** on Windows, or run **`./start-lan.sh`** on macOS/Linux (they run setup automatically the first time).
+
+### Development mode (live reload)
+
+```bash
 npm run dev
 ```
 
-**Option B — Double-click `start-lan.bat`** in the `army-leave-management` folder after dependencies are installed.
+Runs the backend (auto-restart) and the Vite dev server together. Open `http://localhost:5173` (or `http://<HOST-IP>:5173` from another device). Vite forwards `/api` to the backend on port 5050.
+
+### Database commands
+
+```bash
+npm run seed:reset
+```
+
+Wipes the database and reloads the fictional seed data. To back up the live data, stop the server and copy `database/leave_management.sqlite` somewhere safe.
 
 ---
 
-## 4. LAN Deployment & Multi-Computer Access (Windows)
+## 4. LAN Access from Other Devices
 
-Once dependencies are installed, no internet connection is required for LAN operation.
+### Step 1: Find the host's IP address
 
-### Step 1: Find the Host Computer's IPv4 Address
+- **Windows**: `ipconfig` → IPv4 Address of the active Wi-Fi/Ethernet adapter
+- **macOS**: `ipconfig getifaddr en0`
+- Or just read the addresses printed when the server starts.
 
-Run in PowerShell or Command Prompt on the **host computer**:
+### Step 2: Allow the port through the firewall
 
-```powershell
-ipconfig
-```
-
-Look for the active **Wi-Fi** or **Ethernet** adapter's **IPv4 Address**, for example:
-`IPv4 Address. . . . . . . . . . . : 192.168.1.10`
-
-The backend startup console also prints detected LAN IPv4 addresses automatically.
-
-### Step 2: Allow Ports 5000 and 5173 in Windows Defender Firewall
-
-Run PowerShell **as Administrator** on the host computer:
+**Windows** (PowerShell as Administrator):
 
 ```powershell
-New-NetFirewallRule -DisplayName "Army Leave Mgmt Backend (5000)" -Direction Inbound -Protocol TCP -LocalPort 5000 -Action Allow -Profile Private
-New-NetFirewallRule -DisplayName "Army Leave Mgmt Frontend (5173)" -Direction Inbound -Protocol TCP -LocalPort 5173 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "Army Leave Mgmt (5050)" -Direction Inbound -Protocol TCP -LocalPort 5050 -Action Allow -Profile Private
 ```
 
-*(If your LAN network profile in Windows is set to Public instead of Private, either change the network profile to Private in Windows Settings or replace `-Profile Private` with `-Profile Any` on trusted internal networks.)*
+Add a second rule for `5173` only if you want LAN access to dev mode. If Windows marks your network as Public, switch it to Private (or use `-Profile Any` on a trusted network).
 
-### Step 3: Access from Other Computers on the Same LAN
+**macOS**: if the firewall is on (System Settings → Network → Firewall), allow incoming connections for `node` when prompted.
 
-On any other PC, tablet, or mobile browser connected to the same local network, open:
+### Step 3: Open it from any device on the same network
 
-- **Frontend Portal**: `http://<HOST-IPV4>:5173` (e.g., `http://192.168.1.10:5173`)
-- **Backend Health Check**: `http://<HOST-IPV4>:5000/api/health`
+`http://<HOST-IP>:5050` (e.g. `http://192.168.1.10:5050`) in any browser on a PC, tablet or phone. Health check: `http://<HOST-IP>:5050/api/health`.
 
-All client computers connect to the same central backend and SQLite database on the host machine—**do not** start separate backends or copy `.sqlite` files onto client PCs.
+Only the host runs the server. Do not start a second backend or copy the `.sqlite` file to other machines.
 
-### Optional Production Static Build
-
-To serve an optimized frontend bundle instead of Vite dev mode:
-
-```powershell
-cd frontend
-npm run build
-npx vite preview --host 0.0.0.0 --port 4173
-```
+> Tip: give the host a fixed IP (a DHCP reservation in the router) so the address doesn't change.
 
 ---
 
@@ -155,15 +145,12 @@ npx vite preview --host 0.0.0.0 --port 4173
 
 ## 6. Troubleshooting Guide
 
-- **Other LAN PCs cannot load the page (`ERR_CONNECTION_TIMED_OUT`)**:
-  - Verify both computers are on the same subnet/Wi-Fi/LAN.
-  - Ensure Windows Firewall allows inbound TCP `5000` and `5173`.
-  - Confirm `ipconfig` IPv4 address matches the URL you typed, and that both `backend` (`0.0.0.0:5000`) and `frontend` (`0.0.0.0:5173`) terminals are running.
-- **Login says Network Error from a LAN client**:
-  - Check `http://<HOST-IPV4>:5000/api/health` from the client browser.
-  - If you set `VITE_API_BASE_URL` in `frontend/.env`, ensure it uses the host's LAN IPv4 (not `localhost` or `127.0.0.1`). Better yet, leave `VITE_API_BASE_URL` commented out so `api.js` uses `window.location.hostname` automatically.
-- **Native module build errors during `npm install` (`better-sqlite3` or `bcrypt`)**:
-  - Use a standard Node.js LTS release (v18, v20, or v22) where prebuilt Windows x64 binaries are available.
-  - If your machine lacks Visual Studio C++ Build Tools for a bleeding-edge Node version, install Node.js 20 LTS or 22 LTS, delete `backend/node_modules`, and re-run `npm install`.
-- **Database locked errors**:
-  - Ensure only one backend Node process is running against `database/leave_management.sqlite`.
+- **Other devices can't load the page (timeout)**:
+  - Make sure they are on the same Wi-Fi/LAN as the host (guest Wi-Fi networks often block device-to-device traffic).
+  - Allow TCP `5050` in the host's firewall (see section 4).
+  - Check the IP you typed matches one the server printed at startup.
+- **"Port 5050 is already in use"**: set another `PORT` in `backend/.env` (and `VITE_BACKEND_URL` in `frontend/.env` for dev mode), then restart.
+- **Login shows "Network Error"**: open `http://<HOST-IP>:5050/api/health` from that device. Leave `VITE_API_BASE_URL` commented out in `frontend/.env` so the frontend uses the same address it was opened from.
+- **Page loads but shows an old version**: run `npm start` again (it rebuilds the frontend) or use `npm run dev`.
+- **Native module build errors during install (`better-sqlite3` or `bcrypt`)**: use Node.js 22 or 24 LTS, delete `backend/node_modules`, and run `npm run setup` again.
+- **Database locked errors**: make sure only one server process is running against `database/leave_management.sqlite`.
