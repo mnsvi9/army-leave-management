@@ -5,9 +5,9 @@ export function resolveApiBaseUrl() {
   if (explicit && explicit.trim()) {
     return explicit.trim().replace(/\/+$/, '');
   }
-  const port = import.meta.env.VITE_API_PORT || '5000';
-  const host = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-  return `http://${host}:${port}/api`;
+  // Same-origin by default: the backend serves the built frontend, and the
+  // Vite dev server proxies /api to the backend, so this works from any LAN IP.
+  return '/api';
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();

@@ -67,7 +67,7 @@ export default function LoginPage() {
             <div className="mt-8 pt-6 border-t border-white/15 space-y-2 text-xs text-army-gray">
               <p className="font-semibold text-white">LAN Server Connection</p>
               <p className="break-all font-mono text-[11px] bg-black/25 px-2.5 py-1.5 rounded-lg">
-                {API_BASE_URL}
+                {API_BASE_URL.startsWith('/') ? `${window.location.origin}${API_BASE_URL}` : API_BASE_URL}
               </p>
             </div>
           </div>

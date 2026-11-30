@@ -4,7 +4,7 @@ const app = require('./app');
 const { resolveDbPath } = require('./database/db');
 const { seedIfEmpty } = require('./database/seed');
 
-const PORT = Number(process.env.PORT) || 5000;
+const PORT = Number(process.env.PORT) || 5050;
 const HOST = process.env.HOST || '0.0.0.0';
 
 function getLanIpv4Addresses() {
@@ -28,13 +28,26 @@ console.log(
     : `Database ready (${seedOutcome.reason}).`
 );
 
-app.listen(PORT, HOST, () => {
-  console.log(`\nArmy Leave Management Backend listening on http://${HOST}:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`\nArmy Leave Management server listening on http://${HOST}:${PORT}`);
+  console.log(`  - This computer: http://localhost:${PORT}`);
   const lanAddrs = getLanIpv4Addresses();
   if (lanAddrs.length > 0) {
-    console.log('LAN API endpoints:');
+    console.log('Open from any device on the same LAN:');
     for (const item of lanAddrs) {
-      console.log(`  - [${item.name}] http://${item.address}:${PORT}/api/health`);
+      console.log(`  - [${item.name}] http://${item.address}:${PORT}`);
     }
   }
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `\nPort ${PORT} is already in use by another program.` +
+        `\nSet a different PORT in backend/.env (e.g. PORT=5051) and restart.` +
+        `\n(On macOS, port 5000 is taken by AirPlay Receiver.)`
+    );
+    process.exit(1);
+  }
+  throw err;
 });

@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -21,6 +23,14 @@ const allowedOrigins =
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    // Plain-HTTP LAN deployment: don't force browsers to upgrade asset
+    // requests to HTTPS or pin HTTPS via HSTS (breaks http://192.168.x.x).
+    contentSecurityPolicy: {
+      directives: { upgradeInsecureRequests: null },
+    },
+    strictTransportSecurity: false,
+    crossOriginOpenerPolicy: false,
+    originAgentCluster: false,
   })
 );
 app.use(
@@ -47,6 +57,16 @@ app.use('/api/applications', applicationRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/officer', officerRoutes);
 app.use('/api/reports', reportRoutes);
+
+// Serve the built React frontend from the same server/port, so LAN clients
+// only need http://<host-ip>:<PORT> and API calls stay same-origin.
+const FRONTEND_DIST = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
+if (fs.existsSync(path.join(FRONTEND_DIST, 'index.html'))) {
+  app.use(express.static(FRONTEND_DIST));
+  app.get(/^\/(?!api(\/|$)).*/, (req, res) => {
+    res.sendFile(path.join(FRONTEND_DIST, 'index.html'));
+  });
+}
 
 app.use((req, res) => {
   res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
