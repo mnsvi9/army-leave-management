@@ -8,16 +8,24 @@ import {
   FilePlus2,
   ArrowRight,
   Bell,
+  Award,
+  Loader2,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
-import api from '../services/api';
+import LeaveCertificate from '../components/LeaveCertificate';
+import api, { extractErrorMessage } from '../services/api';
 import { formatDate, formatDateTime } from '../utils/formatters';
 
 export default function PersonnelDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  // Certificate Modal State
+  const [certApp, setCertApp] = useState(null);
+  const [certLoading, setCertLoading] = useState(false);
+  const [certError, setCertError] = useState('');
 
   useEffect(() => {
     api
@@ -25,6 +33,19 @@ export default function PersonnelDashboard() {
       .then((res) => setData(res.data))
       .finally(() => setLoading(false));
   }, []);
+
+  const openCertificate = async (appId) => {
+    setCertError('');
+    setCertLoading(true);
+    try {
+      const res = await api.get(`/applications/${appId}`);
+      setCertApp(res.data.application);
+    } catch (err) {
+      setCertError(extractErrorMessage(err));
+    } finally {
+      setCertLoading(false);
+    }
+  };
 
   const stats = data?.stats || {};
   const balances = data?.balances || [];
@@ -51,6 +72,12 @@ export default function PersonnelDashboard() {
         </div>
       ) : (
         <div className="space-y-6">
+          {certError && (
+            <div className="rounded-xl bg-army-dark/5 border border-army-dark/30 px-4 py-2 text-xs text-army-dark">
+              {certError}
+            </div>
+          )}
+
           {/* KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard title="Total Applications" value={stats.total_applications} icon={FileText} accent="dark" />
@@ -82,7 +109,7 @@ export default function PersonnelDashboard() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Recent Applications with Visual Mini Progress */}
+            {/* Recent Applications with Visual Mini Progress & Leave Certificate Action */}
             <div className="lg:col-span-2 bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-bold text-army-dark">Recent Applications & Approval Progress</h3>
@@ -107,22 +134,38 @@ export default function PersonnelDashboard() {
                     ).length;
 
                     return (
-                      <Link
+                      <div
                         key={app.id}
-                        to={`/personnel/applications/${app.id}`}
-                        className="block rounded-xl border border-army-gray/60 hover:border-army-mossDark p-4 transition-colors bg-[#FAFBF9] hover:bg-white"
+                        className="rounded-xl border border-army-gray/60 hover:border-army-mossDark p-4 transition-colors bg-[#FAFBF9] hover:bg-white"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
+                          <Link
+                            to={`/personnel/applications/${app.id}`}
+                            className="flex items-center gap-2 hover:underline"
+                          >
                             <span className="font-mono text-xs font-bold text-army-mossDark">
                               {app.application_id}
                             </span>
-                            <span className="mx-2 text-army-gray">·</span>
+                            <span className="text-army-gray">·</span>
                             <span className="text-sm font-semibold text-army-dark">
                               {app.category_name}
                             </span>
+                          </Link>
+                          <div className="flex items-center gap-2">
+                            <StatusBadge status={app.status} />
+                            {app.status === 'Approved' && (
+                              <button
+                                type="button"
+                                onClick={() => openCertificate(app.id)}
+                                disabled={certLoading}
+                                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#4B5320] hover:bg-[#2B310A] text-white text-xs font-bold transition-colors shadow-sm disabled:opacity-50"
+                                title="View & Download Leave Certificate"
+                              >
+                                <Award className="w-3.5 h-3.5 text-[#929A68]" />
+                                Leave Certificate
+                              </button>
+                            )}
                           </div>
-                          <StatusBadge status={app.status} />
                         </div>
 
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-army-dark/70">
@@ -157,7 +200,7 @@ export default function PersonnelDashboard() {
                             ))}
                           </div>
                         )}
-                      </Link>
+                      </div>
                     );
                   })}
                 </div>
@@ -190,6 +233,14 @@ export default function PersonnelDashboard() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Leave Certificate Modal */}
+      {certApp && (
+        <LeaveCertificate
+          application={certApp}
+          onClose={() => setCertApp(null)}
+        />
       )}
     </DashboardLayout>
   );

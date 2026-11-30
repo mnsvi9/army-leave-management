@@ -25,6 +25,7 @@ const EMPTY_CREATE_FORM = {
   designation: '',
   unit: '',
   contact_number: '',
+  permanent_address: '',
   is_active: '1',
 };
 
@@ -99,6 +100,7 @@ export default function AdminUsersPage() {
       designation: u.designation || '',
       unit: u.unit || '',
       contact_number: u.contact_number || '',
+      permanent_address: u.permanent_address || '',
       is_active: String(u.is_active),
     });
   };
@@ -449,6 +451,16 @@ export default function AdminUsersPage() {
               />
             </div>
             <div>
+              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Permanent Address (Optional)</label>
+              <input
+                type="text"
+                value={createForm.permanent_address}
+                onChange={(e) => setCreateForm({ ...createForm, permanent_address: e.target.value })}
+                placeholder="e.g., Vill. Rampur, Distt. Almora, Uttarakhand"
+                className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
+              />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-army-dark/80 mb-1">Account Status</label>
               <select
                 value={createForm.is_active}
@@ -564,6 +576,16 @@ export default function AdminUsersPage() {
                 type="text"
                 value={editForm.contact_number || ''}
                 onChange={(e) => setEditForm({ ...editForm, contact_number: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Permanent Address</label>
+              <input
+                type="text"
+                value={editForm.permanent_address || ''}
+                onChange={(e) => setEditForm({ ...editForm, permanent_address: e.target.value })}
+                placeholder="e.g., Vill. Rampur, Distt. Almora, Uttarakhand"
                 className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
               />
             </div>

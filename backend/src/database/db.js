@@ -41,6 +41,26 @@ function initializeDatabase() {
   const db = getDb();
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
   db.exec(schemaSql);
+
+  // Migration: add permanent_address column if it does not yet exist (SQLite does not
+  // support IF NOT EXISTS on ALTER TABLE, so we swallow the duplicate-column error).
+  try {
+    db.exec(`ALTER TABLE personnel ADD COLUMN permanent_address TEXT`);
+  } catch (_) {
+    // Column already exists – nothing to do.
+  }
+
+  // Migration: ensure Annual Leave category and balances default to 30 days
+  try {
+    const al = db
+      .prepare(`SELECT id FROM leave_categories WHERE code = 'AL' AND (default_annual_limit != 30 OR max_consecutive_days != 30)`)
+      .get();
+    if (al) {
+      db.prepare(`UPDATE leave_categories SET default_annual_limit = 30, max_consecutive_days = 30 WHERE id = ?`).run(al.id);
+      db.prepare(`UPDATE leave_balances SET entitled_days = 30 WHERE category_id = ? AND entitled_days > 30`).run(al.id);
+    }
+  } catch (_) {}
+
   return db;
 }
 

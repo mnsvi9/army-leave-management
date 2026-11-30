@@ -34,6 +34,7 @@ function getFullApplicationDetails(db, appIdOrCode) {
         p.designation AS applicant_designation,
         p.unit AS applicant_unit,
         p.contact_number AS applicant_contact,
+        p.permanent_address AS applicant_permanent_address,
         p.user_id AS applicant_user_id,
         lc.code AS category_code,
         lc.name AS category_name,

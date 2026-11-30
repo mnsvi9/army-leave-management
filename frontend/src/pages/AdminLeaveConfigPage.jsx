@@ -8,8 +8,8 @@ const EMPTY_CAT = {
   code: '',
   name: '',
   description: '',
-  default_annual_limit: 15,
-  max_consecutive_days: 15,
+  default_annual_limit: 30,
+  max_consecutive_days: 30,
   requires_document_note: false,
   is_active: true,
 };

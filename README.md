@@ -39,7 +39,7 @@ When the backend starts for the first time, it initializes `database/leave_manag
 | **Approving Officer (Stage 2)** | `officer2` | `Officer@1234` | `OFF-DEV-202` | Company Commander |
 | **Approving Officer (Stage 3)** | `officer3` | `Officer@1234` | `OFF-DEV-203` | Unit Adjutant |
 | **Approving Officer (Stage 4)** | `officer4` | `Officer@1234` | `OFF-DEV-204` | Commanding Officer |
-| **Personnel / Soldier** | `soldier1` | `Soldier@1234` | `SOL-DEV-301` | Has sample applications (`Forwarded`, `Rejected`, `Correction Required`) |
+| **Personnel / Soldier** | `soldier1` | `Soldier@1234` | `SOL-DEV-301` | Has sample `Approved` (with Leave Certificate & PDF download), `Forwarded`, `Rejected`, `Correction Required` |
 | **Personnel / Soldier** | `soldier2` | `Soldier@1234` | `SOL-DEV-302` | Has sample `Approved` & `Under Verification` applications |
 | **Personnel / Soldier** | `soldier3` | `Soldier@1234` | `SOL-DEV-303` | Has sample `Submitted` application |
 | **Personnel (Inactive)** | `soldier4` | `Soldier@1234` | `SOL-DEV-304` | Inactive account (login blocked until Admin reactivates) |

@@ -102,7 +102,8 @@ function listUsers(req, res) {
         p.full_name,
         p.designation,
         p.unit,
-        p.contact_number
+        p.contact_number,
+        p.permanent_address
       FROM users u
       LEFT JOIN personnel p ON p.user_id = u.id
       ${whereClause}
@@ -125,6 +126,7 @@ async function createUser(req, res) {
       designation,
       unit,
       contact_number = '',
+      permanent_address = '',
       is_active = 1,
     } = req.body || {};
 
@@ -152,6 +154,7 @@ async function createUser(req, res) {
     const cleanDesignation = String(designation).trim();
     const cleanUnit = String(unit).trim();
     const cleanContact = contact_number ? String(contact_number).trim() : null;
+    const cleanPermAddr = permanent_address ? String(permanent_address).trim() : null;
     const activeFlag = is_active === 0 || is_active === false || is_active === 'inactive' ? 0 : 1;
 
     if (!/^[a-zA-Z0-9._-]{3,32}$/.test(cleanUsername)) {
@@ -191,10 +194,10 @@ async function createUser(req, res) {
 
       const persResult = db
         .prepare(
-          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
-        .run(newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanUnit, cleanContact, now, now);
+        .run(newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanUnit, cleanContact, cleanPermAddr, now, now);
 
       // Initialize default leave balances for active categories
       const categories = db.prepare(`SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`).all();
@@ -229,7 +232,7 @@ async function createUser(req, res) {
     const created = db
       .prepare(
         `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at,
-                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number
+                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
          FROM users u LEFT JOIN personnel p ON p.user_id = u.id
          WHERE u.id = ?`
       )
@@ -252,6 +255,7 @@ function updateUser(req, res) {
       designation,
       unit,
       contact_number,
+      permanent_address,
       is_active,
     } = req.body || {};
 
@@ -310,7 +314,7 @@ function updateUser(req, res) {
       if (existing.personnel_record_id) {
         db.prepare(
           `UPDATE personnel
-           SET personnel_id = ?, full_name = ?, designation = ?, unit = ?, contact_number = ?, updated_at = ?
+           SET personnel_id = ?, full_name = ?, designation = ?, unit = ?, contact_number = ?, permanent_address = ?, updated_at = ?
            WHERE user_id = ?`
         ).run(
           cleanPersonnelId,
@@ -318,13 +322,14 @@ function updateUser(req, res) {
           String(designation).trim(),
           String(unit).trim(),
           contact_number ? String(contact_number).trim() : null,
+          permanent_address ? String(permanent_address).trim() : null,
           now,
           targetId
         );
       } else {
         db.prepare(
-          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           targetId,
           cleanPersonnelId,
@@ -332,6 +337,7 @@ function updateUser(req, res) {
           String(designation).trim(),
           String(unit).trim(),
           contact_number ? String(contact_number).trim() : null,
+          permanent_address ? String(permanent_address).trim() : null,
           now,
           now
         );
@@ -352,7 +358,7 @@ function updateUser(req, res) {
     const updated = db
       .prepare(
         `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at, u.last_login_at,
-                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number
+                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
          FROM users u LEFT JOIN personnel p ON p.user_id = u.id
          WHERE u.id = ?`
       )

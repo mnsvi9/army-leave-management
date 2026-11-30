@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, FilePlus2, ArrowRight } from 'lucide-react';
+import { Search, FilePlus2, ArrowRight, Award, Loader2 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
-import api from '../services/api';
+import LeaveCertificate from '../components/LeaveCertificate';
+import api, { extractErrorMessage } from '../services/api';
 import { formatDate } from '../utils/formatters';
 
 const STATUS_OPTIONS = [
@@ -24,6 +25,11 @@ export default function MyApplicationsPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Certificate modal state
+  const [certApp, setCertApp] = useState(null);     // full application object
+  const [certLoading, setCertLoading] = useState(false);
+  const [certError, setCertError] = useState('');
+
   const loadApplications = async () => {
     setLoading(true);
     try {
@@ -37,6 +43,20 @@ export default function MyApplicationsPage() {
   useEffect(() => {
     loadApplications();
   }, [status]);
+
+  const openCertificate = async (app) => {
+    setCertError('');
+    setCertLoading(true);
+    try {
+      // Fetch full details so we have assignments, remarks, permanent_address, etc.
+      const res = await api.get(`/applications/${app.id}`);
+      setCertApp(res.data.application);
+    } catch (err) {
+      setCertError(extractErrorMessage(err));
+    } finally {
+      setCertLoading(false);
+    }
+  };
 
   return (
     <DashboardLayout
@@ -86,6 +106,12 @@ export default function MyApplicationsPage() {
           </button>
         </div>
 
+        {certError && (
+          <div className="mx-4 mt-3 rounded-xl bg-army-dark/5 border border-army-dark/30 px-3 py-2 text-xs text-army-dark">
+            {certError}
+          </div>
+        )}
+
         {loading ? (
           <div className="p-8 text-center text-sm text-army-dark/65">Loading applications...</div>
         ) : applications.length === 0 ? (
@@ -102,7 +128,7 @@ export default function MyApplicationsPage() {
                   <th className="px-5 py-3.5">Period</th>
                   <th className="px-5 py-3.5">Days</th>
                   <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Details</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-army-gray/35">
@@ -120,13 +146,31 @@ export default function MyApplicationsPage() {
                       <StatusBadge status={app.status} />
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <Link
-                        to={`/personnel/applications/${app.id}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-army-mossDark/10 hover:bg-army-mossDark hover:text-white text-army-mossDark text-xs font-semibold transition-colors"
-                      >
-                        Track Chain
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
+                      <div className="inline-flex items-center gap-2">
+                        {app.status === 'Approved' && (
+                          <button
+                            type="button"
+                            onClick={() => openCertificate(app)}
+                            disabled={certLoading}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#4B5320]/10 hover:bg-[#4B5320] hover:text-white text-[#4B5320] text-xs font-semibold transition-colors disabled:opacity-50"
+                            title="View Leave Certificate"
+                          >
+                            {certLoading ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Award className="w-3.5 h-3.5" />
+                            )}
+                            Certificate
+                          </button>
+                        )}
+                        <Link
+                          to={`/personnel/applications/${app.id}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-army-mossDark/10 hover:bg-army-mossDark hover:text-white text-army-mossDark text-xs font-semibold transition-colors"
+                        >
+                          Track Chain
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -135,6 +179,14 @@ export default function MyApplicationsPage() {
           </div>
         )}
       </div>
+
+      {/* Leave Certificate Modal */}
+      {certApp && (
+        <LeaveCertificate
+          application={certApp}
+          onClose={() => setCertApp(null)}
+        />
+      )}
     </DashboardLayout>
   );
 }

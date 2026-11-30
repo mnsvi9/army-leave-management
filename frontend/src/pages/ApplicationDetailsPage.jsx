@@ -9,12 +9,14 @@ import {
   MessageSquare,
   AlertCircle,
   XCircle,
+  Award,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import ApprovalChainTracker from '../components/ApprovalChainTracker';
 import ConfirmDialog from '../components/ConfirmDialog';
 import RejectionReasonModal from '../components/RejectionReasonModal';
+import LeaveCertificate from '../components/LeaveCertificate';
 import api, { extractErrorMessage } from '../services/api';
 import { formatDate, formatDateTime, formatRole } from '../utils/formatters';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +32,7 @@ export default function ApplicationDetailsPage() {
   const [actionLoading, setActionLoading] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rejectionBannerModalOpen, setRejectionBannerModalOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -106,6 +109,16 @@ export default function ApplicationDetailsPage() {
             <Printer className="w-4 h-4" />
             Print
           </button>
+          {application && application.status === 'Approved' && isOwner && (
+            <button
+              type="button"
+              onClick={() => setCertOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-army-mossDark hover:bg-army-dark text-white text-sm font-semibold transition-colors"
+            >
+              <Award className="w-4 h-4" />
+              Leave Certificate
+            </button>
+          )}
         </div>
       }
     >
@@ -341,5 +354,13 @@ export default function ApplicationDetailsPage() {
         </div>
       )}
     </DashboardLayout>
+
+    {/* Leave Certificate Modal – rendered outside DashboardLayout so it overlays everything */}
+    {certOpen && application && (
+      <LeaveCertificate
+        application={application}
+        onClose={() => setCertOpen(false)}
+      />
+    )}
   );
 }

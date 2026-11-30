@@ -7,6 +7,139 @@ function seedIfEmpty(forceReset = false) {
   if (!forceReset) {
     const existing = db.prepare('SELECT COUNT(*) AS count FROM users').get();
     if (existing && existing.count > 0) {
+      // Auto-migration 1: Update Annual Leave (AL) category limit & balances to 30 days
+      const alCat = db
+        .prepare(`SELECT id, default_annual_limit, max_consecutive_days FROM leave_categories WHERE code = 'AL'`)
+        .get();
+      if (alCat && (alCat.default_annual_limit !== 30 || alCat.max_consecutive_days !== 30)) {
+        db.transaction(() => {
+          db.prepare(
+            `UPDATE leave_categories
+             SET default_annual_limit = 30, max_consecutive_days = 30, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             WHERE id = ?`
+          ).run(alCat.id);
+          db.prepare(
+            `UPDATE leave_balances
+             SET entitled_days = 30, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             WHERE category_id = ? AND entitled_days > 30`
+          ).run(alCat.id);
+        })();
+      }
+
+      // Auto-migration 2: Backfill permanent address for existing fictional soldier accounts if missing
+      try {
+        db.prepare(
+          `UPDATE personnel SET permanent_address = 'Vill. Rampur, Post Office Kotdwar, Distt. Pauri Garhwal, Uttarakhand - 246149'
+           WHERE personnel_id = 'SOL-DEV-301' AND (permanent_address IS NULL OR permanent_address = '')`
+        ).run();
+        db.prepare(
+          `UPDATE personnel SET permanent_address = 'H.No. 42, Ward 7, Tehsil Sadar, Distt. Kangra, Himachal Pradesh - 176001'
+           WHERE personnel_id = 'SOL-DEV-302' AND (permanent_address IS NULL OR permanent_address = '')`
+        ).run();
+        db.prepare(
+          `UPDATE personnel SET permanent_address = 'Vill. Khedi, Post Mandi, Distt. Jhajjar, Haryana - 124103'
+           WHERE personnel_id = 'SOL-DEV-303' AND (permanent_address IS NULL OR permanent_address = '')`
+        ).run();
+        db.prepare(
+          `UPDATE personnel SET permanent_address = 'Vill. Dholakpur, Tehsil Alwar, Distt. Alwar, Rajasthan - 301001'
+           WHERE personnel_id = 'SOL-DEV-304' AND (permanent_address IS NULL OR permanent_address = '')`
+        ).run();
+      } catch (_) {}
+
+      // Auto-migration 3: Ensure soldier1 has at least one approved leave for instant certificate testing
+      try {
+        const s1Pers = db.prepare(`SELECT id, user_id FROM personnel WHERE personnel_id = 'SOL-DEV-301'`).get();
+        if (s1Pers) {
+          const hasApproved = db
+            .prepare(`SELECT id FROM leave_applications WHERE personnel_id = ? AND status = 'Approved'`)
+            .get(s1Pers.id);
+          if (!hasApproved) {
+            const currentYear = new Date().getUTCFullYear();
+            const alCategory = db.prepare(`SELECT id FROM leave_categories WHERE code = 'AL'`).get();
+            const off1 = db.prepare(`SELECT id, username FROM users WHERE username = 'officer1'`).get();
+            const off2 = db.prepare(`SELECT id, username FROM users WHERE username = 'officer2'`).get();
+            const wf = db.prepare(`SELECT id FROM approval_workflows LIMIT 1`).get();
+            const staff = db.prepare(`SELECT id FROM users WHERE username = 'staff1'`).get();
+
+            if (alCategory && off1 && off2) {
+              const newAppId = db
+                .prepare(
+                  `INSERT INTO leave_applications (
+                    application_id, personnel_id, category_id, workflow_id, start_date, end_date, total_days,
+                    reason, contact_during_leave, status, verified_by, verified_at, verification_remarks,
+                    submitted_at, completed_at, created_at, updated_at
+                  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Approved', ?, ?, ?, ?, ?, ?, ?)`
+                )
+                .run(
+                  `LVE-${currentYear}-0007`,
+                  s1Pers.id,
+                  alCategory.id,
+                  wf ? wf.id : null,
+                  `${currentYear}-10-05`,
+                  `${currentYear}-10-14`,
+                  10,
+                  'Annual agricultural harvesting and family maintenance in home village.',
+                  '90000-40001 / Vill. Rampur, Kotdwar, Uttarakhand',
+                  staff ? staff.id : null,
+                  `${currentYear}-10-01T09:00:00Z`,
+                  'Service record verified. Annual leave entitled days valid.',
+                  `${currentYear}-09-30T10:00:00Z`,
+                  `${currentYear}-10-03T16:00:00Z`,
+                  `${currentYear}-09-30T10:00:00Z`,
+                  `${currentYear}-10-03T16:00:00Z`
+                ).lastInsertRowid;
+
+              const asg1 = db
+                .prepare(
+                  `INSERT INTO application_officer_assignments (
+                    application_id, stage_order, stage_label, officer_user_id, officer_name, officer_designation,
+                    is_required, forwarded_status, forwarded_at, forwarded_by, decision_status, decision_at, officer_remarks
+                  ) VALUES (?, 1, 'Stage 1: Platoon Commander', ?, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
+                    1, 'Forwarded', ?, ?, 'Approved', ?, 'Recommended for annual leave.')`
+                )
+                .run(
+                  newAppId,
+                  off1.id,
+                  `${currentYear}-10-01T09:10:00Z`,
+                  staff ? staff.id : null,
+                  `${currentYear}-10-02T11:00:00Z`
+                ).lastInsertRowid;
+
+              const asg2 = db
+                .prepare(
+                  `INSERT INTO application_officer_assignments (
+                    application_id, stage_order, stage_label, officer_user_id, officer_name, officer_designation,
+                    is_required, forwarded_status, forwarded_at, forwarded_by, decision_status, decision_at, officer_remarks
+                  ) VALUES (?, 2, 'Stage 2: Company Commander', ?, 'Maj. Meera Deshmukh (Dev)', 'Company Commander',
+                    1, 'Forwarded', ?, ?, 'Approved', ?, 'Sanctioned. 10 days Annual Leave granted.')`
+                )
+                .run(
+                  newAppId,
+                  off2.id,
+                  `${currentYear}-10-02T11:00:00Z`,
+                  off1.id,
+                  `${currentYear}-10-03T16:00:00Z`
+                ).lastInsertRowid;
+
+              db.prepare(
+                `INSERT INTO officer_decisions (assignment_id, application_id, officer_user_id, officer_name, officer_designation, decision, remarks, decided_at)
+                 VALUES (?, ?, ?, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander', 'Approved', 'Recommended for annual leave.', ?)`
+              ).run(asg1, newAppId, off1.id, `${currentYear}-10-02T11:00:00Z`);
+
+              db.prepare(
+                `INSERT INTO officer_decisions (assignment_id, application_id, officer_user_id, officer_name, officer_designation, decision, remarks, decided_at)
+                 VALUES (?, ?, ?, 'Maj. Meera Deshmukh (Dev)', 'Company Commander', 'Approved', 'Sanctioned. 10 days Annual Leave granted.', ?)`
+              ).run(asg2, newAppId, off2.id, `${currentYear}-10-03T16:00:00Z`);
+
+              // Update used_days on leave_balance
+              db.prepare(
+                `UPDATE leave_balances SET used_days = 10 WHERE personnel_id = ? AND category_id = ? AND year = ?`
+              ).run(s1Pers.id, alCategory.id, currentYear);
+            }
+          }
+        }
+      } catch (_) {}
+
       return { seeded: false, reason: 'Database already contains user records.' };
     }
   }
@@ -34,11 +167,22 @@ function seedIfEmpty(forceReset = false) {
       `INSERT INTO users (username, password_hash, role, is_active) VALUES (?, ?, ?, ?)`
     );
     const insertPersonnel = db.prepare(
-      `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
 
-    const createAccount = ({ username, password, role, personnelId, fullName, designation, unit, contactNumber, isActive = 1 }) => {
+    const createAccount = ({
+      username,
+      password,
+      role,
+      personnelId,
+      fullName,
+      designation,
+      unit,
+      contactNumber,
+      permanentAddress = '',
+      isActive = 1,
+    }) => {
       const userRes = insertUser.run(username, hashPasswordSync(password), role, isActive);
       const userId = userRes.lastInsertRowid;
       const persRes = insertPersonnel.run(
@@ -47,7 +191,8 @@ function seedIfEmpty(forceReset = false) {
         fullName,
         designation,
         unit,
-        contactNumber
+        contactNumber,
+        permanentAddress || null
       );
       return { userId, personnelRowId: persRes.lastInsertRowid };
     };
@@ -139,6 +284,7 @@ function seedIfEmpty(forceReset = false) {
       designation: 'Signalman',
       unit: '101 Signals Prototype Unit',
       contactNumber: '90000-40001',
+      permanentAddress: 'Vill. Rampur, Post Office Kotdwar, Distt. Pauri Garhwal, Uttarakhand - 246149',
     });
 
     const soldier2 = createAccount({
@@ -150,6 +296,7 @@ function seedIfEmpty(forceReset = false) {
       designation: 'Radio Operator',
       unit: '101 Signals Prototype Unit',
       contactNumber: '90000-40002',
+      permanentAddress: 'H.No. 42, Ward 7, Tehsil Sadar, Distt. Kangra, Himachal Pradesh - 176001',
     });
 
     const soldier3 = createAccount({
@@ -161,6 +308,7 @@ function seedIfEmpty(forceReset = false) {
       designation: 'Technical Supervisor',
       unit: '204 Logistics Training Wing',
       contactNumber: '90000-40003',
+      permanentAddress: 'Vill. Khedi, Post Mandi, Distt. Jhajjar, Haryana - 124103',
     });
 
     const soldier4 = createAccount({
@@ -172,6 +320,7 @@ function seedIfEmpty(forceReset = false) {
       designation: 'Driver MT',
       unit: '204 Logistics Training Wing',
       contactNumber: '90000-40004',
+      permanentAddress: 'Vill. Dholakpur, Tehsil Alwar, Distt. Alwar, Rajasthan - 301001',
       isActive: 0,
     });
 
@@ -182,7 +331,7 @@ function seedIfEmpty(forceReset = false) {
     );
     const categories = [
       { code: 'CL', name: 'Casual Leave', desc: 'Short-duration leave for urgent personal or family matters.', limit: 20, maxDays: 10, doc: 0 },
-      { code: 'AL', name: 'Annual Leave', desc: 'Planned annual privilege leave as configured by unit policy.', limit: 60, maxDays: 60, doc: 0 },
+      { code: 'AL', name: 'Annual Leave', desc: 'Planned annual privilege leave as configured by unit policy.', limit: 30, maxDays: 30, doc: 0 },
       { code: 'FL', name: 'Furlough Leave', desc: 'Extended leave category governed by configurable unit entitlement.', limit: 30, maxDays: 30, doc: 0 },
       { code: 'SL', name: 'Sick Leave', desc: 'Medical recovery leave supported by medical documentation.', limit: 30, maxDays: 30, doc: 1 },
       { code: 'SPL', name: 'Special Leave', desc: 'Authorised special leave for training, sports, or ceremonial duties.', limit: 15, maxDays: 15, doc: 1 },
@@ -500,6 +649,47 @@ function seedIfEmpty(forceReset = false) {
       null,
       `${currentYear}-11-28T13:15:00Z`,
       `${currentYear}-11-29T08:00:00Z`
+    );
+
+    // Application 7: Fully Approved Annual Leave for soldier1 (for immediate Leave Certificate testing)
+    const app7Id = insertApp.run(
+      `LVE-${currentYear}-0007`,
+      soldier1.personnelRowId,
+      catIds.AL,
+      wfShort,
+      `${currentYear}-10-05`,
+      `${currentYear}-10-14`,
+      10,
+      'Annual agricultural harvesting and family maintenance in home village.',
+      '90000-40001 / Vill. Rampur, Kotdwar, Uttarakhand',
+      'Approved',
+      staff1.userId,
+      `${currentYear}-10-01T09:00:00Z`,
+      'Service record verified. Annual leave entitled days valid.',
+      `${currentYear}-09-30T10:00:00Z`,
+      `${currentYear}-10-03T16:00:00Z`,
+      `${currentYear}-09-30T10:00:00Z`,
+      `${currentYear}-10-03T16:00:00Z`
+    ).lastInsertRowid;
+
+    const a7s1 = insertAssign.run(
+      app7Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
+      1, 'Forwarded', `${currentYear}-10-01T09:10:00Z`, staff1.userId,
+      'Approved', `${currentYear}-10-02T11:00:00Z`, null, 'Recommended for annual leave.'
+    ).lastInsertRowid;
+    const a7s2 = insertAssign.run(
+      app7Id, 2, 'Stage 2: Company Commander', officer2.userId, 'Maj. Meera Deshmukh (Dev)', 'Company Commander',
+      1, 'Forwarded', `${currentYear}-10-02T11:00:00Z`, officer1.userId,
+      'Approved', `${currentYear}-10-03T16:00:00Z`, null, 'Sanctioned. 10 days Annual Leave granted.'
+    ).lastInsertRowid;
+    insertDecision.run(a7s1, app7Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander', 'Approved', null, 'Recommended for annual leave.', `${currentYear}-10-02T11:00:00Z`);
+    insertDecision.run(a7s2, app7Id, officer2.userId, 'Maj. Meera Deshmukh (Dev)', 'Company Commander', 'Approved', null, 'Sanctioned. 10 days Annual Leave granted.', `${currentYear}-10-03T16:00:00Z`);
+
+    // Update used days for soldier1 on AL
+    db.prepare(`UPDATE leave_balances SET used_days = 10 WHERE personnel_id = ? AND category_id = ? AND year = ?`).run(
+      soldier1.personnelRowId,
+      catIds.AL,
+      currentYear
     );
 
     // Initial Audit Logs

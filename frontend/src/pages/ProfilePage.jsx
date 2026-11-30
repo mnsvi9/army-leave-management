@@ -81,6 +81,10 @@ export default function ProfilePage() {
                   <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Contact Number</dt>
                   <dd className="font-semibold text-army-dark mt-0.5">{profile?.contact_number || '—'}</dd>
                 </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Permanent Address</dt>
+                  <dd className="font-semibold text-army-dark mt-0.5">{profile?.permanent_address || '—'}</dd>
+                </div>
               </dl>
             </div>
 
