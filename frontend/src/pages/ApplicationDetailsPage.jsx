@@ -88,6 +88,7 @@ export default function ApplicationDetailsPage() {
   );
 
   return (
+    <>
     <DashboardLayout
       title={application ? `Application ${application.application_id}` : 'Leave Application Details'}
       subtitle="Application summary, visual approval-chain tracker, and remarks history"
@@ -362,5 +363,6 @@ export default function ApplicationDetailsPage() {
         onClose={() => setCertOpen(false)}
       />
     )}
+    </>
   );
 }
