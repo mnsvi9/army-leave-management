@@ -195,9 +195,58 @@ function getMyDecisionHistory(req, res) {
   return res.json({ decisions });
 }
 
+function getApplicantProfile(req, res) {
+  const db = getDb();
+  const personnelId = Number(req.params.personnelId);
+
+  const personnel = db
+    .prepare(
+      `SELECT p.*, u.username, u.role, u.is_active, u.created_at AS account_created_at
+       FROM personnel p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.id = ?`
+    )
+    .get(personnelId);
+
+  if (!personnel) {
+    return res.status(404).json({ error: 'Personnel profile not found.' });
+  }
+
+  const currentYear = new Date().getUTCFullYear();
+  const balances = db
+    .prepare(
+      `SELECT lb.*, lc.code AS category_code, lc.name AS category_name,
+              (lb.entitled_days - lb.used_days) AS remaining_days
+       FROM leave_balances lb
+       JOIN leave_categories lc ON lc.id = lb.category_id
+       WHERE lb.personnel_id = ? AND lb.year = ? AND lc.is_active = 1
+       ORDER BY lc.name ASC`
+    )
+    .all(personnelId, currentYear);
+
+  const leaveHistory = db
+    .prepare(
+      `SELECT la.id, la.application_id, la.start_date, la.end_date, la.total_days,
+              la.status, la.reason, la.contact_during_leave, la.created_at, la.submitted_at,
+              lc.code AS category_code, lc.name AS category_name
+       FROM leave_applications la
+       JOIN leave_categories lc ON lc.id = la.category_id
+       WHERE la.personnel_id = ?
+       ORDER BY la.created_at DESC, la.id DESC`
+    )
+    .all(personnelId);
+
+  return res.json({
+    personnel,
+    balances,
+    leaveHistory,
+  });
+}
+
 module.exports = {
   getOfficerDashboard,
   listAssignedApplications,
   decideApplication,
   getMyDecisionHistory,
+  getApplicantProfile,
 };

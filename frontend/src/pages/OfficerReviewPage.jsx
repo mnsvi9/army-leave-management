@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, XCircle, AlertCircle, Search } from 'lucide-react';
+import { CheckCircle2, XCircle, AlertCircle, Search, UserCircle } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import ApprovalChainTracker from '../components/ApprovalChainTracker';
 import Modal from '../components/Modal';
+import ApplicantProfileModal from '../components/ApplicantProfileModal';
 import api, { extractErrorMessage } from '../services/api';
 import { formatDate, formatDateTime } from '../utils/formatters';
 
@@ -18,6 +19,7 @@ export default function OfficerReviewPage() {
   const [loading, setLoading] = useState(true);
   const [selectedApp, setSelectedApp] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Decision Modal State (Approve / Reject / Request Correction)
   const [decisionModal, setDecisionModal] = useState(null); // 'approve' | 'reject' | 'request_correction' | null
@@ -208,6 +210,15 @@ export default function OfficerReviewPage() {
                         Applicant: <strong>{selectedApp.applicant_name}</strong> ({selectedApp.applicant_personnel_id}) · {selectedApp.applicant_designation}, {selectedApp.applicant_unit}
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => setProfileModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-army-mossDark text-army-mossDark hover:bg-army-mossDark hover:text-white text-xs font-semibold transition-colors shrink-0 shadow-sm"
+                      title="Inspect applicant full service profile and leave history"
+                    >
+                      <UserCircle className="w-4 h-4" />
+                      View Applicant Profile
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
@@ -403,6 +414,23 @@ export default function OfficerReviewPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Applicant Service Profile Modal */}
+      {selectedApp && (
+        <ApplicantProfileModal
+          isOpen={profileModalOpen}
+          onClose={() => setProfileModalOpen(false)}
+          personnelId={selectedApp.personnel_id}
+          fallbackApplicant={{
+            full_name: selectedApp.applicant_name,
+            personnel_id: selectedApp.applicant_personnel_id,
+            designation: selectedApp.applicant_designation,
+            unit: selectedApp.applicant_unit,
+            contact_number: selectedApp.applicant_contact,
+            permanent_address: selectedApp.applicant_permanent_address,
+          }}
+        />
+      )}
     </DashboardLayout>
   );
 }

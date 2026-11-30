@@ -1,18 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  FileText,
-  Clock,
-  CheckCircle2,
-  XCircle,
   FilePlus2,
   ArrowRight,
   Bell,
   Award,
-  Loader2,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
-import StatCard from '../components/StatCard';
 import StatusBadge from '../components/StatusBadge';
 import LeaveCertificate from '../components/LeaveCertificate';
 import api, { extractErrorMessage } from '../services/api';
@@ -47,15 +41,13 @@ export default function PersonnelDashboard() {
     }
   };
 
-  const stats = data?.stats || {};
-  const balances = data?.balances || [];
   const recentApplications = data?.recentApplications || [];
   const recentUpdates = data?.recentUpdates || [];
 
   return (
     <DashboardLayout
       title="Personnel Leave Dashboard"
-      subtitle="Track applications, approval chain progress, and configured leave balances"
+      subtitle="Track submitted applications, approval chain progress, and download sanction certificates"
       actions={
         <Link
           to="/personnel/apply"
@@ -77,36 +69,6 @@ export default function PersonnelDashboard() {
               {certError}
             </div>
           )}
-
-          {/* KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard title="Total Applications" value={stats.total_applications} icon={FileText} accent="dark" />
-            <StatCard title="Pending / In Progress" value={stats.pending_applications} icon={Clock} />
-            <StatCard title="Approved Applications" value={stats.approved_applications} icon={CheckCircle2} accent="moss" />
-            <StatCard title="Rejected Applications" value={stats.rejected_applications} icon={XCircle} />
-          </div>
-
-          {/* Configured Leave Balances */}
-          <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-army-dark">Configured Leave Balances</h3>
-              <span className="text-xs text-army-dark/65">Year {new Date().getFullYear()}</span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {balances.map((b) => (
-                <div key={b.id} className="rounded-xl border border-army-gray/50 bg-[#F6F7F4] p-3.5">
-                  <p className="text-[11px] font-bold uppercase text-army-reseda">{b.category_code}</p>
-                  <p className="text-xs font-semibold text-army-dark truncate" title={b.category_name}>
-                    {b.category_name}
-                  </p>
-                  <p className="text-lg font-bold text-army-dark mt-2">
-                    {b.remaining_days}{' '}
-                    <span className="text-xs font-normal text-army-dark/60">/ {b.entitled_days}</span>
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Recent Applications with Visual Mini Progress & Leave Certificate Action */}

@@ -11,5 +11,6 @@ router.get('/dashboard', officerController.getOfficerDashboard);
 router.get('/applications', officerController.listAssignedApplications);
 router.post('/applications/:id/decision', officerController.decideApplication);
 router.get('/decisions', officerController.getMyDecisionHistory);
+router.get('/personnel/:personnelId/profile', officerController.getApplicantProfile);
 
 module.exports = router;

@@ -10,6 +10,7 @@ import {
   AlertCircle,
   XCircle,
   Award,
+  UserCircle,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
@@ -17,6 +18,7 @@ import ApprovalChainTracker from '../components/ApprovalChainTracker';
 import ConfirmDialog from '../components/ConfirmDialog';
 import RejectionReasonModal from '../components/RejectionReasonModal';
 import LeaveCertificate from '../components/LeaveCertificate';
+import ApplicantProfileModal from '../components/ApplicantProfileModal';
 import api, { extractErrorMessage } from '../services/api';
 import { formatDate, formatDateTime, formatRole } from '../utils/formatters';
 import { useAuth } from '../context/AuthContext';
@@ -33,6 +35,7 @@ export default function ApplicationDetailsPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rejectionBannerModalOpen, setRejectionBannerModalOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [applicantProfileOpen, setApplicantProfileOpen] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -77,6 +80,26 @@ export default function ApplicationDetailsPage() {
   };
 
   const isOwner = application && user && application.applicant_user_id === user.id;
+  const isOfficer = user?.role === 'approving_officer';
+  const myOfficerAssignment = isOfficer
+    ? (application?.assignments || []).find((a) => a.officer_user_id === user.id)
+    : null;
+  const myStageOrder = myOfficerAssignment ? myOfficerAssignment.stage_order : null;
+
+  // Hierarchical remarks filtering: Approving officers only see remarks from lower officers (or their own/staff)
+  const visibleRemarks = (application?.remarks || []).filter((rem) => {
+    if (!isOfficer || myStageOrder == null) return true;
+    if (rem.author_role === 'approving_officer') {
+      const authorAssign = (application?.assignments || []).find(
+        (a) => a.officer_user_id === rem.author_user_id
+      );
+      if (authorAssign && authorAssign.stage_order > myStageOrder) {
+        return false; // hide upper officer remarks from lower officer
+      }
+    }
+    return true;
+  });
+
   const canCancel =
     isOwner &&
     ['Draft', 'Submitted', 'Under Verification', 'Forwarded for Approval', 'Correction Required'].includes(
@@ -242,6 +265,16 @@ export default function ApplicationDetailsPage() {
                 <dd className="text-xs text-army-dark/70">
                   {application.applicant_personnel_id} · {application.applicant_designation}
                 </dd>
+                <dd className="mt-1.5 no-print">
+                  <button
+                    type="button"
+                    onClick={() => setApplicantProfileOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-army-mossDark hover:underline"
+                  >
+                    <UserCircle className="w-3.5 h-3.5" />
+                    View Personnel Profile
+                  </button>
+                </dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">Unit / Department</dt>
@@ -311,11 +344,11 @@ export default function ApplicationDetailsPage() {
               <h3 className="text-base font-bold text-army-dark">Verification & Officer Remarks Log</h3>
             </div>
 
-            {(!application.remarks || application.remarks.length === 0) ? (
+            {(!visibleRemarks || visibleRemarks.length === 0) ? (
               <p className="text-sm text-army-dark/65">No remarks recorded yet.</p>
             ) : (
               <div className="space-y-3">
-                {application.remarks.map((rem) => (
+                {visibleRemarks.map((rem) => (
                   <div key={rem.id} className="rounded-xl border border-army-gray/45 bg-[#F6F7F4] p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div>
@@ -360,6 +393,23 @@ export default function ApplicationDetailsPage() {
       <LeaveCertificate
         application={application}
         onClose={() => setCertOpen(false)}
+      />
+    )}
+
+    {/* Applicant Profile Modal */}
+    {application && (
+      <ApplicantProfileModal
+        isOpen={applicantProfileOpen}
+        onClose={() => setApplicantProfileOpen(false)}
+        personnelId={application.personnel_id}
+        fallbackApplicant={{
+          full_name: application.applicant_name,
+          personnel_id: application.applicant_personnel_id,
+          designation: application.applicant_designation,
+          unit: application.applicant_unit,
+          contact_number: application.applicant_contact,
+          permanent_address: application.applicant_permanent_address,
+        }}
       />
     )}
   );

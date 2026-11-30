@@ -23,9 +23,24 @@ function getMyProfile(req, res) {
         .all(req.user.personnel_record_id, year)
     : [];
 
+  const leaves = req.user.personnel_record_id
+    ? db
+        .prepare(
+          `SELECT la.id, la.application_id, la.start_date, la.end_date, la.total_days,
+                  la.status, la.reason, la.contact_during_leave, la.created_at, la.submitted_at,
+                  lc.code AS category_code, lc.name AS category_name
+           FROM leave_applications la
+           JOIN leave_categories lc ON lc.id = la.category_id
+           WHERE la.personnel_id = ?
+           ORDER BY la.created_at DESC, la.id DESC`
+        )
+        .all(req.user.personnel_record_id)
+    : [];
+
   return res.json({
     profile: req.user,
     balances,
+    leaves,
   });
 }
 

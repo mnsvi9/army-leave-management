@@ -9,7 +9,9 @@ import {
   Lock,
   Eye,
   Send,
+  ShieldAlert,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { formatDateTime, getInitials } from '../utils/formatters';
 import RejectionReasonModal from './RejectionReasonModal';
 import CorrectionRemarksModal from './CorrectionRemarksModal';
@@ -82,8 +84,16 @@ export default function ApprovalChainTracker({
   applicationStatus,
   correctionActionSlot = null,
 }) {
+  const { user } = useAuth();
   const [rejectionModalTarget, setRejectionModalTarget] = useState(null);
   const [correctionModalTarget, setCorrectionModalTarget] = useState(null);
+
+  // Determine if the viewer is an approving officer and identify their stage
+  const isOfficer = user?.role === 'approving_officer';
+  const myAssignment = isOfficer
+    ? assignments.find((a) => a.officer_user_id === user?.id)
+    : null;
+  const myStageOrder = myAssignment ? myAssignment.stage_order : null;
 
   const allRejections = assignments.filter((a) => a.decision_status === 'Rejected');
 
@@ -113,6 +123,11 @@ export default function ApprovalChainTracker({
           <h3 className="text-base font-bold text-army-dark">Visual Approval Chain Tracker</h3>
           <p className="text-xs text-army-dark/70 mt-0.5">
             Individual officer forwarding and decision status driven by central database records
+            {isOfficer && myStageOrder != null && (
+              <span className="ml-2 font-medium text-army-mossDark">
+                (Viewing as Stage {myStageOrder} Approving Officer — Lower officers' remarks & approvals visible)
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -137,10 +152,21 @@ export default function ApprovalChainTracker({
       <div className="flex flex-col lg:flex-row lg:items-stretch gap-3 overflow-x-auto pb-2">
         {assignments.map((assignment, index) => {
           const visual = getCardVisualState(assignment);
-          const StatusIcon = visual.Icon;
           const isLast = index === assignments.length - 1;
 
+          // Hierarchical remarks visibility check:
+          // Lower officers CANNOT see higher officers' remarks or private rejection reasons.
+          // Upper officers CAN see all lower officers' remarks and approvals.
+          const isUpperOfficerStage =
+            isOfficer && myStageOrder != null && assignment.stage_order > myStageOrder;
+          const isLowerOfficerStage =
+            isOfficer && myStageOrder != null && assignment.stage_order < myStageOrder;
+
+          const canOpenModal =
+            !isUpperOfficerStage && (visual.key === 'rejected' || visual.key === 'correction');
+
           const handleCardClick = () => {
+            if (!canOpenModal) return;
             if (visual.key === 'rejected') {
               setRejectionModalTarget(assignment);
             } else if (visual.key === 'correction') {
@@ -148,41 +174,59 @@ export default function ApprovalChainTracker({
             }
           };
 
+          const StatusIcon = isUpperOfficerStage && assignment.forwarded_status === 'Forwarded'
+            ? Lock
+            : visual.Icon;
+
           return (
             <React.Fragment key={assignment.id || `${assignment.stage_order}-${assignment.officer_user_id}`}>
               <div
                 onClick={handleCardClick}
-                role={visual.key === 'rejected' || visual.key === 'correction' ? 'button' : undefined}
-                tabIndex={visual.key === 'rejected' || visual.key === 'correction' ? 0 : undefined}
+                role={canOpenModal ? 'button' : undefined}
+                tabIndex={canOpenModal ? 0 : undefined}
                 onKeyDown={(e) => {
-                  if (
-                    (e.key === 'Enter' || e.key === ' ') &&
-                    (visual.key === 'rejected' || visual.key === 'correction')
-                  ) {
+                  if ((e.key === 'Enter' || e.key === ' ') && canOpenModal) {
                     e.preventDefault();
                     handleCardClick();
                   }
                 }}
-                className={`flex-1 min-w-[230px] rounded-2xl border-2 p-4 flex flex-col justify-between transition-all ${visual.cardClass}`}
+                className={`flex-1 min-w-[230px] rounded-2xl border-2 p-4 flex flex-col justify-between transition-all ${
+                  isUpperOfficerStage
+                    ? 'bg-[#F8F9F7] border-army-gray/70 text-army-dark/70'
+                    : visual.cardClass
+                }`}
               >
                 <div>
                   {/* Stage Header + Status Pill */}
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-army-dark/60">
                       Stage {assignment.stage_order}
+                      {isLowerOfficerStage && (
+                        <span className="ml-1 text-[10px] text-army-mossDark font-semibold lowercase">
+                          (lower officer)
+                        </span>
+                      )}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${visual.badgeClass}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                        isUpperOfficerStage && assignment.forwarded_status === 'Forwarded'
+                          ? 'bg-army-gray/25 text-army-dark/70 border-army-gray'
+                          : visual.badgeClass
+                      }`}
                     >
                       <StatusIcon className="w-3 h-3 shrink-0" />
-                      {visual.label}
+                      {isUpperOfficerStage && assignment.forwarded_status === 'Forwarded'
+                        ? 'Superior Review'
+                        : visual.label}
                     </span>
                   </div>
 
                   {/* Officer Avatar & Details */}
                   <div className="flex items-center gap-3 mb-3">
                     <div
-                      className={`w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${visual.avatarClass}`}
+                      className={`w-11 h-11 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${
+                        isUpperOfficerStage ? 'bg-army-gray/40 text-army-dark/70' : visual.avatarClass
+                      }`}
                     >
                       {getInitials(assignment.officer_name)}
                     </div>
@@ -224,7 +268,7 @@ export default function ApprovalChainTracker({
                       </div>
                     )}
 
-                    {assignment.decision_at && (
+                    {!isUpperOfficerStage && assignment.decision_at && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-army-dark/60">Decided On:</span>
                         <span className="text-[11px] font-semibold text-army-dark">
@@ -237,52 +281,69 @@ export default function ApprovalChainTracker({
 
                 {/* Remarks or Interactive Modal Trigger */}
                 <div className="mt-3 pt-2.5 border-t border-army-gray/30">
-                  {visual.key === 'not_forwarded' && (
-                    <p className="text-[11px] text-army-dark/55 italic">
-                      Awaiting completion of preceding stage(s) before forwarding.
-                    </p>
-                  )}
+                  {isUpperOfficerStage ? (
+                    // Upper officer remarks are protected from lower officers
+                    <div className="flex items-center gap-1.5 text-[11px] text-army-dark/60 italic py-1">
+                      <Lock className="w-3.5 h-3.5 text-army-gray shrink-0" />
+                      <span>Remarks restricted to superior authority.</span>
+                    </div>
+                  ) : (
+                    <>
+                      {visual.key === 'not_forwarded' && (
+                        <p className="text-[11px] text-army-dark/55 italic">
+                          Awaiting completion of preceding stage(s) before forwarding.
+                        </p>
+                      )}
 
-                  {visual.key === 'pending' && (
-                    <p className="text-[11px] font-medium text-army-reseda">
-                      Currently awaiting officer review and decision.
-                    </p>
-                  )}
+                      {visual.key === 'pending' && (
+                        <p className="text-[11px] font-medium text-army-reseda">
+                          Currently awaiting officer review and decision.
+                        </p>
+                      )}
 
-                  {visual.key === 'approved' && (
-                    <p className="text-[11px] text-army-dark/80 line-clamp-2">
-                      {assignment.officer_remarks
-                        ? `Remarks: "${assignment.officer_remarks}"`
-                        : 'Approved without additional remarks.'}
-                    </p>
-                  )}
+                      {visual.key === 'approved' && (
+                        <div>
+                          <p className="text-[11px] text-army-dark/85 font-medium line-clamp-2">
+                            {assignment.officer_remarks
+                              ? `Remarks: "${assignment.officer_remarks}"`
+                              : 'Approved without additional remarks.'}
+                          </p>
+                          {isLowerOfficerStage && (
+                            <span className="inline-block mt-1 text-[10px] font-semibold text-army-mossDark">
+                              ✓ Verified lower officer approval
+                            </span>
+                          )}
+                        </div>
+                      )}
 
-                  {visual.key === 'rejected' && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setRejectionModalTarget(assignment);
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-army-dark text-white hover:bg-army-mossDark transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      View Rejection Reason
-                    </button>
-                  )}
+                      {visual.key === 'rejected' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRejectionModalTarget(assignment);
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-army-dark text-white hover:bg-army-mossDark transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View Rejection Reason
+                        </button>
+                      )}
 
-                  {visual.key === 'correction' && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setCorrectionModalTarget(assignment);
-                      }}
-                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-army-reseda text-white hover:bg-army-mossDark transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      View Correction Details
-                    </button>
+                      {visual.key === 'correction' && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setCorrectionModalTarget(assignment);
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-army-reseda text-white hover:bg-army-mossDark transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          View Correction Details
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
