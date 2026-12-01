@@ -168,12 +168,12 @@ export default function AdminWorkflowsPage() {
                       <GitBranch className="w-4 h-4 text-army-mossDark" />
                       <h3 className="text-base font-bold text-army-dark">{wf.name}</h3>
                       {wf.is_default === 1 && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-army-mossDark text-white">
+                        <span className="px-2.5 py-0.5 rounded-full text-2xs font-semibold bg-army-mossDark text-white">
                           Default
                         </span>
                       )}
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                        className={`px-2.5 py-0.5 rounded-full text-2xs font-semibold ${
                           wf.is_active ? 'bg-army-moss/25 text-army-dark' : 'bg-army-gray/30 text-army-dark/70'
                         }`}
                       >
@@ -204,7 +204,7 @@ export default function AdminWorkflowsPage() {
                         <p className="font-bold text-army-mossDark">Stage {st.stage_order}</p>
                         <p className="font-semibold text-army-dark mt-0.5">{st.officer_name}</p>
                         <p className="text-army-dark/65">{st.officer_designation}</p>
-                        <p className="text-[11px] mt-1 font-medium text-army-dark/80">
+                        <p className="text-2xs mt-1 font-medium text-army-dark/80">
                           {st.is_required ? 'Required' : 'Optional'}
                         </p>
                       </div>

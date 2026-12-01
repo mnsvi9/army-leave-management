@@ -71,10 +71,10 @@ export default function AdminSqlEditorPage() {
                     <Table2 className="w-4 h-4 text-army-mossDark shrink-0" />
                     <span className="truncate">{t.name}</span>
                   </span>
-                  <span className="text-[11px] text-army-dark/55">{t.row_count}</span>
+                  <span className="text-2xs text-army-dark/55">{t.row_count}</span>
                 </button>
                 {openTable === t.name && (
-                  <ul className="ml-8 mb-1 text-[11px] text-army-dark/70">
+                  <ul className="ml-8 mb-1 text-2xs text-army-dark/70">
                     {t.columns.map((c) => (
                       <li key={c.name}>
                         <span className={c.pk ? 'font-bold' : ''}>{c.name}</span>{' '}

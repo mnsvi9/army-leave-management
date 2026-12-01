@@ -42,7 +42,7 @@ export default function StaffDashboard() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard title="Active Personnel" value={stats.total_personnel} icon={Users} accent="dark" />
             <StatCard title="New Submissions" value={stats.new_applications} icon={Inbox} />
             <StatCard title="Awaiting Verification" value={stats.awaiting_verification} icon={SearchCheck} accent="moss" />
@@ -120,7 +120,7 @@ export default function StaffDashboard() {
               <div className="space-y-3">
                 {recentActivity.map((act) => (
                   <div key={act.id} className="rounded-xl border border-army-gray/40 bg-[#F6F7F4] p-3">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-2xs">
                       <span className="font-mono font-bold text-army-mossDark">{act.application_code}</span>
                       <span className="text-army-dark/60">{formatDateTime(act.created_at)}</span>
                     </div>

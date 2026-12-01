@@ -159,7 +159,7 @@ export default function ReportsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-3 border-t border-army-gray/35">
             <div className="lg:col-span-2">
-              <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">
+              <label className="block text-2xs font-semibold uppercase text-army-dark/60 mb-1">
                 <Filter className="w-3 h-3 inline mr-1" />
                 Search
               </label>
@@ -172,7 +172,7 @@ export default function ReportsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">From Date</label>
+              <label className="block text-2xs font-semibold uppercase text-army-dark/60 mb-1">From Date</label>
               <input
                 type="date"
                 value={filters.start_date}
@@ -181,7 +181,7 @@ export default function ReportsPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">To Date</label>
+              <label className="block text-2xs font-semibold uppercase text-army-dark/60 mb-1">To Date</label>
               <input
                 type="date"
                 value={filters.end_date}
@@ -191,7 +191,7 @@ export default function ReportsPage() {
             </div>
             {!isOfficer && (
               <div>
-                <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">Leave Type</label>
+                <label className="block text-2xs font-semibold uppercase text-army-dark/60 mb-1">Leave Type</label>
                 <select
                   value={filters.category_id}
                   onChange={(e) => setFilters({ ...filters, category_id: e.target.value })}
@@ -207,7 +207,7 @@ export default function ReportsPage() {
               </div>
             )}
             <div>
-              <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">Status</label>
+              <label className="block text-2xs font-semibold uppercase text-army-dark/60 mb-1">Status</label>
               <select
                 value={filters.status}
                 onChange={(e) => setFilters({ ...filters, status: e.target.value })}

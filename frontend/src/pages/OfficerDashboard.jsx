@@ -119,7 +119,7 @@ export default function OfficerDashboard() {
                         <StatusBadge status={dec.decision} />
                       </div>
                       <p className="text-xs font-semibold text-army-dark mt-1">{dec.applicant_name}</p>
-                      <p className="text-[11px] text-army-dark/65 mt-0.5">{formatDateTime(dec.decided_at)}</p>
+                      <p className="text-2xs text-army-dark/65 mt-0.5">{formatDateTime(dec.decided_at)}</p>
                     </div>
                   ))}
                 </div>

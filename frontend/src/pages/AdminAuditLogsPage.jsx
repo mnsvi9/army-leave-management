@@ -76,7 +76,7 @@ export default function AdminAuditLogsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="font-semibold text-army-dark">{log.actor_username}</span>
-                        <span className="block text-[11px] text-army-dark/60">{formatRole(log.actor_role)}</span>
+                        <span className="block text-2xs text-army-dark/60">{formatRole(log.actor_role)}</span>
                       </td>
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center gap-1 font-mono font-bold text-army-mossDark">

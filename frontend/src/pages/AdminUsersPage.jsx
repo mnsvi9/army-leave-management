@@ -271,7 +271,7 @@ export default function AdminUsersPage() {
                         <p className="font-mono text-xs text-army-mossDark">{u.personnel_id}</p>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-army-dark">{u.username}</td>
-                      <td className="px-4 py-3.5 text-xs font-semibold text-army-dark">{formatRole(u.role)}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs font-semibold text-army-dark">{formatRole(u.role)}</td>
                       <td className="px-4 py-3.5 text-xs">
                         <p className="font-medium text-army-dark">{u.designation}</p>
                         <p className="text-army-dark/65">{u.unit}</p>
@@ -287,7 +287,7 @@ export default function AdminUsersPage() {
                           {u.is_active === 1 ? 'Active' : 'Inactive'}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 text-xs text-army-dark/70">{formatDateTime(u.last_login_at)}</td>
+                      <td className="px-4 py-3.5 whitespace-nowrap text-xs text-army-dark/70">{formatDateTime(u.last_login_at)}</td>
                       <td className="px-4 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button

@@ -15,16 +15,16 @@ export default function StatCard({ title, value, subtitle, icon: Icon, accent = 
       : 'bg-white/15 text-white';
 
   return (
-    <div className={`rounded-xl border p-5 shadow-sm transition-shadow hover:shadow-md ${accentClasses}`}>
+    <div className={`rounded-xl border p-5 shadow-sm ${accentClasses}`}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className={`text-xs font-semibold uppercase tracking-wider ${subTextClass}`}>{title}</p>
-          <p className="text-2xl font-bold mt-1.5 tabular-nums">{value ?? 0}</p>
+        <div className="min-w-0">
+          <p className={`text-2xs font-semibold uppercase tracking-wider ${subTextClass}`}>{title}</p>
+          <p className="text-2xl font-bold mt-2 tabular-nums">{value ?? 0}</p>
           {subtitle && <p className={`text-xs mt-1 ${subTextClass}`}>{subtitle}</p>}
         </div>
         {Icon && (
-          <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${iconBoxClass}`}>
-            <Icon className="w-5 h-5" />
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${iconBoxClass}`}>
+            <Icon className="w-[18px] h-[18px]" aria-hidden="true" />
           </div>
         )}
       </div>

@@ -329,7 +329,7 @@ export default function ApplicationDetailsPage() {
                         <div className="flex items-center gap-2">
                           <StatusBadge status={lower.decision_status} />
                           {lower.decision_at && (
-                            <span className="text-[11px] text-army-dark/60">
+                            <span className="text-2xs text-army-dark/60">
                               {formatDateTime(lower.decision_at)}
                             </span>
                           )}
@@ -363,7 +363,7 @@ export default function ApplicationDetailsPage() {
                           <span className="font-bold text-army-dark">{rem.author_name}</span>
                           <span className="mx-1.5 text-army-gray">·</span>
                           <span className="text-army-dark/70">{formatRole(rem.author_role)}</span>
-                          <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase bg-army-moss/25 text-army-dark">
+                          <span className="ml-2 px-2 py-0.5 rounded-full text-2xs font-semibold uppercase bg-army-moss/25 text-army-dark">
                             {rem.remark_type.replace('_', ' ')}
                           </span>
                         </div>

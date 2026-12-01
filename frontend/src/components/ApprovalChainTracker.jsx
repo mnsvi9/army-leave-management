@@ -132,7 +132,7 @@ export default function ApprovalChainTracker({
         </div>
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-army-dark/60">
+            <p className="text-2xs font-semibold uppercase tracking-wider text-army-dark/60">
               Chain Progress
             </p>
             <p className="text-xs font-bold text-army-mossDark">
@@ -199,16 +199,16 @@ export default function ApprovalChainTracker({
                 <div>
                   {/* Stage Header + Status Pill */}
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-army-dark/60">
+                    <span className="text-2xs font-bold uppercase tracking-wider text-army-dark/60">
                       Stage {assignment.stage_order}
                       {isLowerOfficerStage && (
-                        <span className="ml-1 text-[10px] text-army-mossDark font-semibold lowercase">
+                        <span className="ml-1 text-2xs text-army-mossDark font-semibold lowercase">
                           (lower officer)
                         </span>
                       )}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-2xs font-semibold border ${
                         isUpperOfficerStage && assignment.forwarded_status === 'Forwarded'
                           ? 'bg-army-gray/25 text-army-dark/70 border-army-gray'
                           : visual.badgeClass
@@ -262,7 +262,7 @@ export default function ApprovalChainTracker({
                     {assignment.forwarded_status === 'Forwarded' && assignment.forwarded_at && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-army-dark/60">Forwarded On:</span>
-                        <span className="text-[11px] font-medium text-army-dark/85">
+                        <span className="text-2xs font-medium text-army-dark/85">
                           {formatDateTime(assignment.forwarded_at)}
                         </span>
                       </div>
@@ -271,7 +271,7 @@ export default function ApprovalChainTracker({
                     {!isUpperOfficerStage && assignment.decision_at && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-army-dark/60">Decided On:</span>
-                        <span className="text-[11px] font-semibold text-army-dark">
+                        <span className="text-2xs font-semibold text-army-dark">
                           {formatDateTime(assignment.decision_at)}
                         </span>
                       </div>
@@ -283,33 +283,33 @@ export default function ApprovalChainTracker({
                 <div className="mt-3 pt-2.5 border-t border-army-gray/30">
                   {isUpperOfficerStage ? (
                     // Upper officer remarks are protected from lower officers
-                    <div className="flex items-center gap-1.5 text-[11px] text-army-dark/60 italic py-1">
+                    <div className="flex items-center gap-1.5 text-2xs text-army-dark/60 italic py-1">
                       <Lock className="w-3.5 h-3.5 text-army-gray shrink-0" />
                       <span>Remarks restricted to superior authority.</span>
                     </div>
                   ) : (
                     <>
                       {visual.key === 'not_forwarded' && (
-                        <p className="text-[11px] text-army-dark/55 italic">
+                        <p className="text-2xs text-army-dark/55 italic">
                           Awaiting completion of preceding stage(s) before forwarding.
                         </p>
                       )}
 
                       {visual.key === 'pending' && (
-                        <p className="text-[11px] font-medium text-army-reseda">
+                        <p className="text-2xs font-medium text-army-reseda">
                           Currently awaiting officer review and decision.
                         </p>
                       )}
 
                       {visual.key === 'approved' && (
                         <div>
-                          <p className="text-[11px] text-army-dark/85 font-medium line-clamp-2">
+                          <p className="text-2xs text-army-dark/85 font-medium line-clamp-2">
                             {assignment.officer_remarks
                               ? `Remarks: "${assignment.officer_remarks}"`
                               : 'Approved without additional remarks.'}
                           </p>
                           {isLowerOfficerStage && (
-                            <span className="inline-block mt-1 text-[10px] font-semibold text-army-mossDark">
+                            <span className="inline-block mt-1 text-2xs font-semibold text-army-mossDark">
                               ✓ Verified lower officer approval
                             </span>
                           )}

@@ -41,7 +41,7 @@ export default function AdminDashboard() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard title="Total Users" value={users.total_users} icon={Users} accent="dark" />
             <StatCard title="Active Accounts" value={users.active_users} icon={UserCheck} accent="moss" />
             <StatCard title="Inactive Accounts" value={users.inactive_users} icon={UserX} />

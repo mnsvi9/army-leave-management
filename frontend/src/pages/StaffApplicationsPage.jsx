@@ -236,7 +236,7 @@ export default function StaffApplicationsPage() {
                       type="button"
                       onClick={() => loadDetails(app.id)}
                       className={`w-full text-left p-4 transition-colors ${
-                        isSelected ? 'bg-army-moss/15 border-l-4 border-l-army-mossDark' : 'hover:bg-[#FAFBF9]'
+                        isSelected ? 'bg-army-moss/20 ring-1 ring-inset ring-army-mossDark/45' : 'hover:bg-[#FAFBF9]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -300,7 +300,7 @@ export default function StaffApplicationsPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
                     <div className="rounded-xl bg-[#F6F7F4] p-3 border border-army-gray/40">
-                      <p className="text-[11px] font-semibold uppercase text-army-dark/60">Leave Type</p>
+                      <p className="text-2xs font-semibold uppercase text-army-dark/60">Leave Type</p>
                       <p className="font-bold text-army-dark mt-0.5">{selectedApp.category_name}</p>
                       {selectedApp.balance && (
                         <p className="text-xs text-army-mossDark mt-0.5">
@@ -309,14 +309,14 @@ export default function StaffApplicationsPage() {
                       )}
                     </div>
                     <div className="rounded-xl bg-[#F6F7F4] p-3 border border-army-gray/40">
-                      <p className="text-[11px] font-semibold uppercase text-army-dark/60">Duration</p>
+                      <p className="text-2xs font-semibold uppercase text-army-dark/60">Duration</p>
                       <p className="font-bold text-army-dark mt-0.5">{selectedApp.total_days} day(s)</p>
                       <p className="text-xs text-army-dark/70">
                         {formatDate(selectedApp.start_date)} – {formatDate(selectedApp.end_date)}
                       </p>
                     </div>
                     <div className="rounded-xl bg-[#F6F7F4] p-3 border border-army-gray/40">
-                      <p className="text-[11px] font-semibold uppercase text-army-dark/60">Leave Contact</p>
+                      <p className="text-2xs font-semibold uppercase text-army-dark/60">Leave Contact</p>
                       <p className="text-xs font-medium text-army-dark mt-0.5">{selectedApp.contact_during_leave}</p>
                     </div>
                   </div>
@@ -432,7 +432,7 @@ export default function StaffApplicationsPage() {
               </select>
               {selectedWorkflowId && (
                 <div className="mt-3 rounded-xl bg-[#F6F7F4] border border-army-gray/40 p-3 space-y-1.5">
-                  <p className="text-[11px] font-bold uppercase text-army-dark/60">Workflow Stages Preview</p>
+                  <p className="text-2xs font-bold uppercase text-army-dark/60">Workflow Stages Preview</p>
                   {options.workflows
                     .find((w) => String(w.id) === String(selectedWorkflowId))
                     ?.stages.map((st, idx) => (
@@ -440,7 +440,7 @@ export default function StaffApplicationsPage() {
                         <span>
                           <strong>Stage {st.stage_order}:</strong> {st.officer_name} ({st.officer_designation})
                         </span>
-                        <span className="text-[11px] font-semibold text-army-mossDark">
+                        <span className="text-2xs font-semibold text-army-mossDark">
                           {idx === 0 ? 'Forwarded Immediately' : 'Not Forwarded Initially'}
                         </span>
                       </div>

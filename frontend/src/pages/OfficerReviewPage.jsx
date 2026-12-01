@@ -168,7 +168,7 @@ export default function OfficerReviewPage() {
                       type="button"
                       onClick={() => loadDetails(app.id)}
                       className={`w-full text-left p-4 transition-colors ${
-                        isSelected ? 'bg-army-moss/15 border-l-4 border-l-army-mossDark' : 'hover:bg-[#FAFBF9]'
+                        isSelected ? 'bg-army-moss/20 ring-1 ring-inset ring-army-mossDark/45' : 'hover:bg-[#FAFBF9]'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -228,7 +228,7 @@ export default function OfficerReviewPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div className="rounded-xl bg-[#F6F7F4] p-3 border border-army-gray/40">
-                      <p className="text-[11px] font-semibold uppercase text-army-dark/60">Leave Type</p>
+                      <p className="text-2xs font-semibold uppercase text-army-dark/60">Leave Type</p>
                       <p className="font-bold text-army-dark mt-0.5">{selectedApp.category_name}</p>
                       {selectedApp.balance && (
                         <p className="text-xs text-army-mossDark mt-0.5">
@@ -237,7 +237,7 @@ export default function OfficerReviewPage() {
                       )}
                     </div>
                     <div className="rounded-xl bg-[#F6F7F4] p-3 border border-army-gray/40">
-                      <p className="text-[11px] font-semibold uppercase text-army-dark/60">Requested Dates</p>
+                      <p className="text-2xs font-semibold uppercase text-army-dark/60">Requested Dates</p>
                       <p className="font-bold text-army-dark mt-0.5">{selectedApp.total_days} day(s)</p>
                       <p className="text-xs text-army-dark/70">
                         {formatDate(selectedApp.start_date)} – {formatDate(selectedApp.end_date)}
@@ -312,7 +312,7 @@ export default function OfficerReviewPage() {
                             <div className="flex items-center gap-2">
                               <StatusBadge status={lower.decision_status} />
                               {lower.decision_at && (
-                                <span className="text-[11px] text-army-dark/60">
+                                <span className="text-2xs text-army-dark/60">
                                   {formatDateTime(lower.decision_at)}
                                 </span>
                               )}
@@ -366,7 +366,7 @@ export default function OfficerReviewPage() {
                 placeholder="State the clear administrative or operational reason for declining this application..."
                 className="w-full px-3 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-dark"
               />
-              <p className="text-[11px] text-army-dark/65 mt-1">
+              <p className="text-2xs text-army-dark/65 mt-1">
                 This reason will be stored in the central database and shown to the applicant when viewing the rejection modal.
               </p>
             </div>

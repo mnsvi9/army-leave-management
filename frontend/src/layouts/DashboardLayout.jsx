@@ -70,8 +70,8 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
             <Shield className="w-5 h-5 text-white" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm font-bold tracking-wide leading-tight">UNIT LEAVE PORTAL</h1>
-            <p className="text-[11px] text-army-gray truncate">Leave Management System</p>
+            <h1 className="text-sm font-bold uppercase tracking-wider leading-tight">Unit Leave Portal</h1>
+            <p className="text-2xs text-army-gray truncate">Leave Management System</p>
           </div>
         </div>
       </div>
@@ -86,15 +86,15 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               end={item.end}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium leading-snug transition-colors ${
                   isActive
                     ? 'bg-army-mossDark text-white shadow-sm border border-army-reseda/50'
                     : 'text-white/80 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{item.label}</span>
             </NavLink>
           );
         })}
@@ -107,7 +107,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           </div>
           <div className="min-w-0">
             <p className="text-xs font-bold text-white truncate">{user?.full_name || user?.username}</p>
-            <p className="text-[11px] text-army-gray truncate">
+            <p className="text-2xs text-army-gray truncate">
               {user?.personnel_id || user?.username} · {formatRole(user?.role)}
             </p>
           </div>
@@ -169,8 +169,8 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
               <Menu className="w-5 h-5" />
             </button>
             <div>
-              <h2 className="text-xl font-bold text-army-dark leading-tight">{title}</h2>
-              {subtitle && <p className="text-xs text-army-dark/65 mt-0.5">{subtitle}</p>}
+              <h2 className="text-xl font-bold text-army-dark">{title}</h2>
+              {subtitle && <p className="text-sm text-army-dark/70 mt-0.5 max-w-[75ch]">{subtitle}</p>}
             </div>
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}

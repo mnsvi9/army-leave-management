@@ -3,10 +3,52 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: #929a68 transparent;
+  }
+
   body {
-    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    @apply font-sans;
     background-color: #f6f7f4;
     color: #2b310a;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    accent-color: #4b5320;
+    caret-color: #4b5320;
+  }
+
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+  }
+
+  p, li, dd {
+    text-wrap: pretty;
+  }
+
+  /* Figures line up in tables, stats, dates and IDs */
+  table, .tabular-nums, time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  th {
+    font-weight: 600;
+  }
+
+  ::selection {
+    background-color: rgb(146 154 104 / 0.35);
+    color: #2b310a;
+  }
+
+  /* One visible keyboard focus everywhere, in the palette */
+  :focus-visible {
+    outline: 2px solid #6a7337;
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
   }
 }
 

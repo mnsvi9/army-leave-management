@@ -89,7 +89,7 @@ export default function ApplicantProfileModal({
               <div className="flex items-start gap-2">
                 <Building className="w-4 h-4 text-army-mossDark shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-army-dark/60 block text-[10px] uppercase font-semibold">Unit / Formation</span>
+                  <span className="text-army-dark/60 block text-2xs uppercase font-semibold">Unit / Formation</span>
                   <span className="font-bold text-army-dark text-sm">{p.unit || '—'}</span>
                 </div>
               </div>
@@ -97,7 +97,7 @@ export default function ApplicantProfileModal({
               <div className="flex items-start gap-2">
                 <Phone className="w-4 h-4 text-army-mossDark shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-army-dark/60 block text-[10px] uppercase font-semibold">Contact Phone Number</span>
+                  <span className="text-army-dark/60 block text-2xs uppercase font-semibold">Contact Phone Number</span>
                   <span className="font-bold text-army-dark text-sm">{p.contact_number || '—'}</span>
                 </div>
               </div>
@@ -105,7 +105,7 @@ export default function ApplicantProfileModal({
               <div className="sm:col-span-2 flex items-start gap-2 pt-2 border-t border-army-gray/30">
                 <MapPin className="w-4 h-4 text-army-mossDark shrink-0 mt-0.5" />
                 <div>
-                  <span className="text-army-dark/60 block text-[10px] uppercase font-semibold">Permanent Home Address</span>
+                  <span className="text-army-dark/60 block text-2xs uppercase font-semibold">Permanent Home Address</span>
                   <span className="font-bold text-army-dark text-xs leading-relaxed">
                     {p.permanent_address || 'As recorded in unit service ledger'}
                   </span>
@@ -127,12 +127,12 @@ export default function ApplicantProfileModal({
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {balances.map((b) => (
                   <div key={b.id} className="rounded-lg border border-army-gray/45 bg-[#F6F7F4] p-2.5">
-                    <p className="text-[10px] font-bold text-army-reseda uppercase">{b.category_code}</p>
+                    <p className="text-2xs font-bold text-army-reseda uppercase">{b.category_code}</p>
                     <p className="text-xs font-semibold text-army-dark truncate" title={b.category_name}>
                       {b.category_name}
                     </p>
                     <p className="text-sm font-bold text-army-dark mt-1">
-                      {b.remaining_days} <span className="text-[10px] font-normal text-army-dark/60">/ {b.entitled_days} left</span>
+                      {b.remaining_days} <span className="text-2xs font-normal text-army-dark/60">/ {b.entitled_days} left</span>
                     </p>
                   </div>
                 ))}
@@ -150,7 +150,7 @@ export default function ApplicantProfileModal({
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F6F7F4] text-[10px] uppercase tracking-wider text-army-dark/70 border-b border-army-gray/40">
+                  <thead className="bg-[#F6F7F4] text-2xs uppercase tracking-wider text-army-dark/70 border-b border-army-gray/40">
                     <tr>
                       <th className="py-2 px-2.5">Application ID</th>
                       <th className="py-2 px-2.5">Category</th>

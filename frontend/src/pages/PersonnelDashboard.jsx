@@ -150,7 +150,7 @@ export default function PersonnelDashboard() {
                 <div className="space-y-3">
                   {recentUpdates.map((upd) => (
                     <div key={upd.id} className="rounded-xl border border-army-gray/40 bg-[#F6F7F4] p-3">
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2 text-2xs">
                         <span className="font-mono font-bold text-army-mossDark">{upd.application_code}</span>
                         <span className="text-army-dark/60">{formatDateTime(upd.created_at)}</span>
                       </div>
