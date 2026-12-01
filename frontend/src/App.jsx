@@ -20,6 +20,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminLeaveConfigPage from './pages/AdminLeaveConfigPage';
 import AdminWorkflowsPage from './pages/AdminWorkflowsPage';
+import AdminSqlEditorPage from './pages/AdminSqlEditorPage';
 import ReportsPage from './pages/ReportsPage';
 
 function RootRedirect() {
@@ -171,6 +172,14 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['administrator']}>
                 <AdminWorkflowsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/sql"
+            element={
+              <ProtectedRoute allowedRoles={['administrator']}>
+                <AdminSqlEditorPage />
               </ProtectedRoute>
             }
           />

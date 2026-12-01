@@ -1034,7 +1034,85 @@ function listAuditLogs(req, res) {
   return res.json({ logs });
 }
 
+// ---------------------------------------------------------------------------
+// SQL Editor (administrator only)
+// ---------------------------------------------------------------------------
+const SQL_MAX_ROWS = 500;
+
+function listSqlTables(req, res) {
+  const db = getDb();
+  const tables = db
+    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+    .all()
+    .map(({ name }) => ({
+      name,
+      columns: db.prepare(`PRAGMA table_info("${name}")`).all().map((c) => ({ name: c.name, type: c.type, pk: !!c.pk })),
+      row_count: db.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get().n,
+    }));
+  res.json({ tables });
+}
+
+function runSql(req, res) {
+  const sql = String(req.body?.sql || '').trim();
+  if (!sql) return res.status(400).json({ error: 'Enter a SQL statement.' });
+  // ATTACH/VACUUM INTO can create files on the host, load_extension can run native code, and
+  // PRAGMA can change settings (e.g. foreign_keys) on the server's shared connection.
+  if (/\b(attach|detach|load_extension|pragma|vacuum)\b/i.test(sql)) {
+    return res.status(400).json({ error: 'ATTACH, DETACH, VACUUM, PRAGMA and load_extension are not allowed here.' });
+  }
+
+  const db = getDb();
+  let stmt;
+  try {
+    stmt = db.prepare(sql); // rejects multiple statements
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  try {
+    if (stmt.readonly) {
+      if (!stmt.reader) {
+        return res.status(400).json({ error: 'Only SELECT queries and data changes (INSERT, UPDATE, DELETE, CREATE, ALTER, DROP) are supported.' });
+      }
+      const rows = [];
+      for (const row of stmt.iterate()) {
+        if (rows.length === SQL_MAX_ROWS) break;
+        rows.push(row);
+      }
+      return res.json({ type: 'rows', columns: stmt.columns().map((c) => c.name), rows, truncated: rows.length === SQL_MAX_ROWS });
+    }
+
+    // Keeps the audit trail tamper-proof from this editor.
+    if (/\baudit_logs\b/i.test(sql)) {
+      return res.status(400).json({ error: 'The audit_logs table is read-only in the SQL editor.' });
+    }
+    if (req.body?.confirm_write !== true) {
+      return res.status(409).json({ needs_confirm: true, error: 'This statement changes data. Confirm to run it.' });
+    }
+    // Writes with RETURNING are readers too: collect the rows, then count them as changes.
+    const returned = stmt.reader ? stmt.all() : null;
+    const info = returned ? { changes: returned.length, lastInsertRowid: 0 } : stmt.run();
+    logAudit({
+      actorUserId: req.user.id,
+      actorUsername: req.user.username,
+      actorRole: req.user.role,
+      action: 'SQL_EXECUTED',
+      targetType: 'database',
+      details: { sql: sql.slice(0, 2000), changes: info.changes },
+      ipAddress: getRequestIp(req),
+    });
+    if (returned) {
+      return res.json({ type: 'rows', columns: stmt.columns().map((c) => c.name), rows: returned, truncated: false, changes: info.changes });
+    }
+    return res.json({ type: 'write', changes: info.changes, last_insert_rowid: Number(info.lastInsertRowid) });
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+}
+
 module.exports = {
+  listSqlTables,
+  runSql,
   getAdminDashboardStats,
   listUsers,
   createUser,
