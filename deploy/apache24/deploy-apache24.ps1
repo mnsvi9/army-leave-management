@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Deploys the Army Leave Management System on Windows using Apache 2.4 + Node.js.
 .DESCRIPTION
@@ -43,16 +43,21 @@ $ConfSource  = Join-Path $ScriptDir "army-leave-management.conf"
 Write-Step "Locating Apache 2.4 installation..."
 if (-not $ApachePath) {
     $candidates = @(
+        "C:\xampp\apache",
         "C:\Apache24",
         "D:\Apache24",
         "C:\Program Files\Apache Software Foundation\Apache24",
-        "C:\Program Files\Apache24",
-        "C:\xampp\apache"
+        "C:\Program Files\Apache24"
     )
     foreach ($cand in $candidates) {
-        if (Test-Path (Join-Path $cand "bin\httpd.exe")) {
-            $ApachePath = $cand
-            break
+        # Skip missing locations first. This avoids Join-Path errors for
+        # drives that do not exist (for example, D: on this computer).
+        if (Test-Path -LiteralPath $cand -PathType Container) {
+            $httpdCandidate = Join-Path $cand "bin\httpd.exe"
+            if (Test-Path -LiteralPath $httpdCandidate -PathType Leaf) {
+                $ApachePath = $cand
+                break
+            }
         }
     }
     if (-not $ApachePath) {
@@ -180,15 +185,26 @@ $vhostContent = $vhostContent -replace 'Define LMS_BACKEND_URL ".*"', "Define LM
 [System.IO.File]::WriteAllText($ExtraConfDest, $vhostContent, $utf8NoBom)
 Write-Host "Wrote VirtualHost configuration: $ExtraConfDest" -ForegroundColor Green
 
+
 # Validate Apache configuration syntax
 Write-Step "Testing Apache 2.4 configuration syntax (httpd.exe -t)..."
+
+$previousErrorActionPreference = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+
 $testOutput = & $HttpdExe -t 2>&1
-if ($LASTEXITCODE -ne 0) {
+$testExitCode = $LASTEXITCODE
+
+$ErrorActionPreference = $previousErrorActionPreference
+
+if ($testExitCode -ne 0) {
     Write-Host "Apache configuration test failed:" -ForegroundColor Red
     Write-Host $testOutput -ForegroundColor Red
     exit 1
 }
+
 Write-Host ($testOutput -join "`n") -ForegroundColor Green
+
 
 # 7. Install & Start/Restart Apache 2.4 Windows Service
 Write-Step "Installing / Starting Apache Windows Service ($ServiceName)..."
