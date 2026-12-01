@@ -20,7 +20,6 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminLeaveConfigPage from './pages/AdminLeaveConfigPage';
 import AdminWorkflowsPage from './pages/AdminWorkflowsPage';
-import AdminAuditLogsPage from './pages/AdminAuditLogsPage';
 import ReportsPage from './pages/ReportsPage';
 
 function RootRedirect() {
@@ -172,14 +171,6 @@ export default function App() {
             element={
               <ProtectedRoute allowedRoles={['administrator']}>
                 <AdminWorkflowsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/admin/audit-logs"
-            element={
-              <ProtectedRoute allowedRoles={['administrator']}>
-                <AdminAuditLogsPage />
               </ProtectedRoute>
             }
           />

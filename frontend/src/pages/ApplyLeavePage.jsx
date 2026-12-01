@@ -275,13 +275,6 @@ export default function ApplyLeavePage() {
                 </p>
               )}
             </div>
-
-            <div className="bg-army-dark text-white rounded-2xl p-5 text-xs space-y-2">
-              <p className="font-bold uppercase tracking-wider text-army-gray">Workflow Overview</p>
-              <p className="leading-relaxed text-white/85">
-                Once submitted, your application receives a unique ID and enters Unit Administrative Staff verification. After verification, it is sequentially forwarded to designated approving officers, and you can inspect every stage in the Visual Approval Chain Tracker.
-              </p>
-            </div>
           </div>
         </div>
       )}

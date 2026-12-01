@@ -28,7 +28,6 @@ function getNavItems(role) {
       { to: '/admin/users', label: 'User Management', icon: Users },
       { to: '/admin/leave-config', label: 'Leave Categories & Balances', icon: Settings2 },
       { to: '/admin/workflows', label: 'Approval Workflows', icon: GitBranch },
-      { to: '/admin/audit-logs', label: 'Audit Logs', icon: ShieldAlert },
       { to: '/reports', label: 'Reports & Exports', icon: BarChart3 },
       { to: '/profile', label: 'My Profile', icon: UserCircle },
     ];
@@ -157,14 +156,6 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Prototype Disclaimer Bar */}
-        <div className="bg-army-mossDark text-white/95 text-[11px] px-4 py-1.5 flex items-center justify-between gap-2 no-print">
-          <span>
-            Internal Administrative Prototype (Fictional Development Data) — Not an officially approved military system.
-          </span>
-          <span className="hidden sm:inline text-army-gray">Central LAN Database Connected</span>
-        </div>
-
         {/* Top Header */}
         <header className="bg-white border-b border-army-gray/50 px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4 no-print">
           <div className="flex items-center gap-3">

@@ -148,6 +148,46 @@ function seedIfEmpty(forceReset = false) {
         })();
       } catch (_) {}
 
+      // Auto-migration 5: Restrict leave categories to Annual, Casual, Sick, and Emergency Leave only
+      try {
+        db.transaction(() => {
+          const currentYear = new Date().getUTCFullYear();
+          const elCat = db.prepare(`SELECT id FROM leave_categories WHERE code = 'EL'`).get();
+          let elId = elCat?.id;
+          if (!elId) {
+            elId = db
+              .prepare(
+                `INSERT INTO leave_categories (code, name, description, default_annual_limit, max_consecutive_days, requires_document_note, is_active)
+                 VALUES ('EL', 'Emergency Leave', 'Urgent emergency leave for critical family or personal situations.', 15, 15, 0, 1)`
+              )
+              .run().lastInsertRowid;
+          } else {
+            db.prepare(`UPDATE leave_categories SET is_active = 1 WHERE id = ?`).run(elId);
+          }
+
+          // Initialize Emergency Leave balances for all personnel if missing
+          const allPers = db.prepare(`SELECT id FROM personnel`).all();
+          const insBal = db.prepare(
+            `INSERT OR IGNORE INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days)
+             VALUES (?, ?, ?, 15, 0)`
+          );
+          for (const p of allPers) {
+            insBal.run(p.id, elId, currentYear);
+          }
+
+          // Reassign any applications using removed categories (FL, SPL, OTH) to EL and remove old categories
+          const removedCats = db
+            .prepare(`SELECT id FROM leave_categories WHERE code NOT IN ('AL', 'CL', 'SL', 'EL')`)
+            .all();
+          for (const rc of removedCats) {
+            db.prepare(`UPDATE leave_applications SET category_id = ? WHERE category_id = ?`).run(elId, rc.id);
+            db.prepare(`UPDATE approval_workflows SET category_id = NULL WHERE category_id = ?`).run(rc.id);
+            db.prepare(`DELETE FROM leave_balances WHERE category_id = ?`).run(rc.id);
+            db.prepare(`DELETE FROM leave_categories WHERE id = ?`).run(rc.id);
+          }
+        })();
+      } catch (_) {}
+
       return { seeded: false, reason: 'Database already contains user records.' };
     }
   }
@@ -316,12 +356,10 @@ function seedIfEmpty(forceReset = false) {
        VALUES (?, ?, ?, ?, ?, ?, 1)`
     );
     const categories = [
-      { code: 'CL', name: 'Casual Leave', desc: 'Short-duration leave for urgent personal or family matters.', limit: 20, maxDays: 10, doc: 0 },
       { code: 'AL', name: 'Annual Leave', desc: 'Planned annual privilege leave as configured by unit policy.', limit: 30, maxDays: 30, doc: 0 },
-      { code: 'FL', name: 'Furlough Leave', desc: 'Extended leave category governed by configurable unit entitlement.', limit: 30, maxDays: 30, doc: 0 },
+      { code: 'CL', name: 'Casual Leave', desc: 'Short-duration leave for urgent personal or family matters.', limit: 20, maxDays: 10, doc: 0 },
       { code: 'SL', name: 'Sick Leave', desc: 'Medical recovery leave supported by medical documentation.', limit: 30, maxDays: 30, doc: 1 },
-      { code: 'SPL', name: 'Special Leave', desc: 'Authorised special leave for training, sports, or ceremonial duties.', limit: 15, maxDays: 15, doc: 1 },
-      { code: 'OTH', name: 'Other Authorised Leave', desc: 'Miscellaneous authorised leave configured by unit administrator.', limit: 10, maxDays: 10, doc: 0 },
+      { code: 'EL', name: 'Emergency Leave', desc: 'Urgent emergency leave for critical family or personal situations.', limit: 15, maxDays: 15, doc: 0 },
     ];
     const catIds = {};
     for (const c of categories) {
@@ -592,11 +630,11 @@ function seedIfEmpty(forceReset = false) {
     insertDecision.run(a4s1, app4Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander', 'Approved', null, 'Recommended.', `${currentYear}-11-06T10:15:00Z`);
     insertDecision.run(a4s2, app4Id, officer2.userId, 'Maj. Meera Deshmukh (Dev)', 'Company Commander', 'Approved', null, 'Sanctioned.', `${currentYear}-11-07T14:00:00Z`);
 
-    // Application 5: Submitted (awaiting Staff verification)
+    // Application 5: Submitted
     insertApp.run(
       `LVE-${currentYear}-0005`,
       soldier3.personnelRowId,
-      catIds.FL,
+      catIds.EL,
       wfStandard,
       `${currentYear}-12-22`,
       `${currentYear}-12-31`,

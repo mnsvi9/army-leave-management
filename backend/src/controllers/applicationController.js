@@ -18,7 +18,7 @@ function getMyProfile(req, res) {
                   (lb.entitled_days - lb.used_days) AS remaining_days
            FROM leave_balances lb
            JOIN leave_categories lc ON lc.id = lb.category_id
-           WHERE lb.personnel_id = ? AND lb.year = ?
+           WHERE lb.personnel_id = ? AND lb.year = ? AND lc.is_active = 1
            ORDER BY lc.name ASC`
         )
         .all(req.user.personnel_record_id, year)

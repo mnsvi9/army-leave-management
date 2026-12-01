@@ -48,7 +48,7 @@ export default function AdminDashboard() {
             <StatCard title="Total Applications" value={leaves.total_applications} icon={FileText} />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Leave & Role Breakdown */}
             <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm space-y-4">
               <h3 className="text-base font-bold text-army-dark">Account Role Distribution</h3>
@@ -112,31 +112,6 @@ export default function AdminDashboard() {
               </div>
             </div>
 
-            {/* Recent Audit Logs */}
-            <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-army-mossDark" />
-                  <h3 className="text-base font-bold text-army-dark">Recent Audit Trail</h3>
-                </div>
-                <Link to="/admin/audit-logs" className="text-xs font-semibold text-army-mossDark hover:underline">
-                  View All
-                </Link>
-              </div>
-              <div className="space-y-2.5">
-                {recentAuditLogs.map((log) => (
-                  <div key={log.id} className="rounded-xl border border-army-gray/40 bg-[#F6F7F4] p-3 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-army-mossDark">{log.action}</span>
-                      <span className="text-army-dark/60">{formatDateTime(log.created_at)}</span>
-                    </div>
-                    <p className="text-army-dark/80 mt-1">
-                      By <strong>{log.actor_username}</strong> · Target: {log.target_type} ({log.target_id || '—'})
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}
