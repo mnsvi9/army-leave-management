@@ -14,6 +14,9 @@ const reportRoutes = require('./routes/reportRoutes');
 
 const app = express();
 
+// Trust local reverse proxy (Apache 2.4 on 127.0.0.1) for X-Forwarded-* headers
+app.set('trust proxy', 'loopback');
+
 const corsOrigin = process.env.CORS_ORIGIN || '*';
 const allowedOrigins =
   corsOrigin === '*'

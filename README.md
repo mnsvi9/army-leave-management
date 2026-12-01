@@ -79,6 +79,10 @@ Open from any device on the same LAN:
 
 Shortcuts: double-click **`start-lan.bat`** on Windows, or run **`./start-lan.sh`** on macOS/Linux (they run setup automatically the first time).
 
+### Deploy with Apache 2.4 (Windows Service, Port 80)
+
+To serve the app automatically on `http://<HOST-IP>/` via **Apache 2.4** (with `/api` reverse-proxied to Node.js and both running automatically at Windows startup without clicking `start-lan.bat`), see [deploy/apache24/APACHE24_DEPLOYMENT.md](deploy/apache24/APACHE24_DEPLOYMENT.md) and run `deploy/apache24/deploy-apache24.ps1` in an elevated PowerShell prompt.
+
 ### Development mode (live reload)
 
 ```bash
