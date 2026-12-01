@@ -58,15 +58,11 @@ export default function AdminDashboard() {
                   <span className="font-bold">{users.personnel_count || 0}</span>
                 </div>
                 <div className="flex justify-between py-1.5 border-b border-army-gray/30">
-                  <span className="text-army-dark/75">Unit Administrative Staff</span>
-                  <span className="font-bold">{users.staff_count || 0}</span>
-                </div>
-                <div className="flex justify-between py-1.5 border-b border-army-gray/30">
                   <span className="text-army-dark/75">Approving Officers</span>
                   <span className="font-bold">{users.officer_count || 0}</span>
                 </div>
                 <div className="flex justify-between py-1.5">
-                  <span className="text-army-dark/75">Administrators</span>
+                  <span className="text-army-dark/75">Administrator</span>
                   <span className="font-bold">{users.admin_count || 0}</span>
                 </div>
               </div>

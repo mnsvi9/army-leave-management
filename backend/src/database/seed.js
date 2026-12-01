@@ -140,6 +140,14 @@ function seedIfEmpty(forceReset = false) {
         }
       } catch (_) {}
 
+      // Auto-migration 4: Remove Unit Administrative Staff accounts (admin_staff) — single admin only
+      try {
+        db.transaction(() => {
+          db.prepare(`DELETE FROM application_remarks WHERE author_role = 'admin_staff'`).run();
+          db.prepare(`DELETE FROM users WHERE role = 'admin_staff'`).run();
+        })();
+      } catch (_) {}
+
       return { seeded: false, reason: 'Database already contains user records.' };
     }
   }
@@ -197,7 +205,7 @@ function seedIfEmpty(forceReset = false) {
       return { userId, personnelRowId: persRes.lastInsertRowid };
     };
 
-    // Fictional development accounts across all 4 roles
+    // Seed accounts across Administrator, Approving Officers, and Personnel / Soldiers
     const admin = createAccount({
       username: 'admin',
       password: 'Admin@1234',
@@ -205,30 +213,8 @@ function seedIfEmpty(forceReset = false) {
       personnelId: 'ADM-DEV-001',
       fullName: 'Col. Arvind Sharma (Dev)',
       designation: 'System Administrator',
-      unit: 'HQ Prototype Support Wing',
+      unit: 'HQ Support Wing',
       contactNumber: '90000-10001',
-    });
-
-    const staff1 = createAccount({
-      username: 'staff1',
-      password: 'Staff@1234',
-      role: 'admin_staff',
-      personnelId: 'CLK-DEV-101',
-      fullName: 'Hav. Rajesh Verma (Dev)',
-      designation: 'Senior Unit Clerk',
-      unit: '101 Signals Prototype Unit',
-      contactNumber: '90000-20001',
-    });
-
-    const staff2 = createAccount({
-      username: 'staff2',
-      password: 'Staff@1234',
-      role: 'admin_staff',
-      personnelId: 'CLK-DEV-102',
-      fullName: 'Nk. Suresh Nair (Dev)',
-      designation: 'Leave Records Clerk',
-      unit: '204 Logistics Training Wing',
-      contactNumber: '90000-20002',
     });
 
     const officer1 = createAccount({
@@ -353,8 +339,6 @@ function seedIfEmpty(forceReset = false) {
       soldier2.personnelRowId,
       soldier3.personnelRowId,
       soldier4.personnelRowId,
-      staff1.personnelRowId,
-      staff2.personnelRowId,
       officer1.personnelRowId,
       officer2.personnelRowId,
       officer3.personnelRowId,
@@ -445,9 +429,9 @@ function seedIfEmpty(forceReset = false) {
       'Annual family visit and scheduled ancestral property registration.',
       '90000-40001 / Village Rampur, Dist. Lucknow (Dev)',
       'Forwarded for Approval',
-      staff1.userId,
+      null,
       `${currentYear}-11-26T09:15:00Z`,
-      'Service record and annual leave balance verified.',
+      'Forwarded directly to approval chain.',
       `${currentYear}-11-25T14:20:00Z`,
       null,
       `${currentYear}-11-25T14:20:00Z`,
@@ -456,7 +440,7 @@ function seedIfEmpty(forceReset = false) {
 
     const a1s1 = insertAssign.run(
       app1Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      1, 'Forwarded', `${currentYear}-11-26T09:16:00Z`, staff1.userId,
+      1, 'Forwarded', `${currentYear}-11-26T09:16:00Z`, null,
       'Approved', `${currentYear}-11-27T11:05:00Z`, null, 'Recommended; unit handover duty arranged.'
     ).lastInsertRowid;
     insertAssign.run(
@@ -478,7 +462,6 @@ function seedIfEmpty(forceReset = false) {
       a1s1, app1Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
       'Approved', null, 'Recommended; unit handover duty arranged.', `${currentYear}-11-27T11:05:00Z`
     );
-    insertRemark.run(app1Id, staff1.userId, 'Hav. Rajesh Verma (Dev)', 'admin_staff', 'verification', 'Service record and annual leave balance verified.', `${currentYear}-11-26T09:15:00Z`);
     insertRemark.run(app1Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'approving_officer', 'approval', 'Recommended; unit handover duty arranged.', `${currentYear}-11-27T11:05:00Z`);
 
     // Application 2: Rejected (Officer 1 Approved, Officer 2 Rejected with detailed DB reason, Officer 3 & 4 Not Forwarded)
@@ -493,7 +476,7 @@ function seedIfEmpty(forceReset = false) {
       'Attending cousin wedding in home district.',
       '90000-40001 / Sector 4, Bhopal (Dev)',
       'Rejected',
-      staff1.userId,
+      null,
       `${currentYear}-11-21T10:00:00Z`,
       'Casual leave balance available.',
       `${currentYear}-11-20T16:30:00Z`,
@@ -504,7 +487,7 @@ function seedIfEmpty(forceReset = false) {
 
     const a2s1 = insertAssign.run(
       app2Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      1, 'Forwarded', `${currentYear}-11-21T10:02:00Z`, staff1.userId,
+      1, 'Forwarded', `${currentYear}-11-21T10:02:00Z`, null,
       'Approved', `${currentYear}-11-21T16:10:00Z`, null, 'Cleared from platoon duty roster.'
     ).lastInsertRowid;
     const a2s2 = insertAssign.run(
@@ -549,7 +532,7 @@ function seedIfEmpty(forceReset = false) {
       'Post-dental surgery recovery advised by clinic.',
       '90000-40001',
       'Correction Required',
-      staff1.userId,
+      null,
       `${currentYear}-11-24T08:45:00Z`,
       'Forwarded for initial review.',
       `${currentYear}-11-23T12:10:00Z`,
@@ -560,7 +543,7 @@ function seedIfEmpty(forceReset = false) {
 
     const a3s1 = insertAssign.run(
       app3Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      1, 'Forwarded', `${currentYear}-11-24T08:46:00Z`, staff1.userId,
+      1, 'Forwarded', `${currentYear}-11-24T08:46:00Z`, null,
       'Correction Required', `${currentYear}-11-24T17:20:00Z`, null,
       'Please specify full residential recovery address in contact details and note the MI Room reference number in your leave reason.'
     ).lastInsertRowid;
@@ -587,7 +570,7 @@ function seedIfEmpty(forceReset = false) {
       'Parents medical checkup accompaniment.',
       '90000-40002 / Pune Residence (Dev)',
       'Approved',
-      staff1.userId,
+      null,
       `${currentYear}-11-05T09:00:00Z`,
       'Eligible casual leave days confirmed.',
       `${currentYear}-11-04T11:30:00Z`,
@@ -598,7 +581,7 @@ function seedIfEmpty(forceReset = false) {
 
     const a4s1 = insertAssign.run(
       app4Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      1, 'Forwarded', `${currentYear}-11-05T09:05:00Z`, staff1.userId,
+      1, 'Forwarded', `${currentYear}-11-05T09:05:00Z`, null,
       'Approved', `${currentYear}-11-06T10:15:00Z`, null, 'Recommended.'
     ).lastInsertRowid;
     const a4s2 = insertAssign.run(
@@ -641,10 +624,10 @@ function seedIfEmpty(forceReset = false) {
       10,
       'Winter family travel.',
       '90000-40002 / Pune Residence (Dev)',
-      'Under Verification',
-      staff1.userId,
+      'Submitted',
       null,
-      'Checking overlap with quarterly training roster.',
+      null,
+      null,
       `${currentYear}-11-28T13:15:00Z`,
       null,
       `${currentYear}-11-28T13:15:00Z`,
@@ -663,7 +646,7 @@ function seedIfEmpty(forceReset = false) {
       'Annual agricultural harvesting and family maintenance in home village.',
       '90000-40001 / Vill. Rampur, Kotdwar, Uttarakhand',
       'Approved',
-      staff1.userId,
+      null,
       `${currentYear}-10-01T09:00:00Z`,
       'Service record verified. Annual leave entitled days valid.',
       `${currentYear}-09-30T10:00:00Z`,
@@ -674,7 +657,7 @@ function seedIfEmpty(forceReset = false) {
 
     const a7s1 = insertAssign.run(
       app7Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      1, 'Forwarded', `${currentYear}-10-01T09:10:00Z`, staff1.userId,
+      1, 'Forwarded', `${currentYear}-10-01T09:10:00Z`, null,
       'Approved', `${currentYear}-10-02T11:00:00Z`, null, 'Recommended for annual leave.'
     ).lastInsertRowid;
     const a7s2 = insertAssign.run(
@@ -697,8 +680,8 @@ function seedIfEmpty(forceReset = false) {
       `INSERT INTO audit_logs (actor_user_id, actor_username, actor_role, action, target_type, target_id, details, ip_address, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    insertAudit.run(admin.userId, 'admin', 'administrator', 'SYSTEM_SEED', 'database', 'initial', JSON.stringify({ note: 'Initialized fictional development dataset' }), '127.0.0.1', `${currentYear}-11-20T08:00:00Z`);
-    insertAudit.run(staff1.userId, 'staff1', 'admin_staff', 'APPLICATION_FORWARDED', 'leave_application', `LVE-${currentYear}-0001`, JSON.stringify({ stage: 1, officer: 'officer1' }), '127.0.0.1', `${currentYear}-11-26T09:16:00Z`);
+    insertAudit.run(admin.userId, 'admin', 'administrator', 'SYSTEM_SEED', 'database', 'initial', JSON.stringify({ note: 'Initialized system dataset' }), '127.0.0.1', `${currentYear}-11-20T08:00:00Z`);
+    insertAudit.run(admin.userId, 'admin', 'administrator', 'APPLICATION_FORWARDED', 'leave_application', `LVE-${currentYear}-0001`, JSON.stringify({ stage: 1, officer: 'officer1' }), '127.0.0.1', `${currentYear}-11-26T09:16:00Z`);
     insertAudit.run(officer2.userId, 'officer2', 'approving_officer', 'OFFICER_REJECTED', 'leave_application', `LVE-${currentYear}-0002`, JSON.stringify({ stage: 2, reason_recorded: true }), '127.0.0.1', `${currentYear}-11-22T15:40:00Z`);
   });
 

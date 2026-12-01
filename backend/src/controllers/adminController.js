@@ -3,7 +3,40 @@ const { hashPassword } = require('../utils/password');
 const { logAudit, getRequestIp } = require('../services/auditService');
 const { nowIso } = require('../utils/dateUtils');
 
-const VALID_ROLES = ['personnel', 'admin_staff', 'approving_officer', 'administrator'];
+const VALID_ROLES = ['personnel', 'approving_officer', 'administrator'];
+
+/**
+ * Ensures an active approving officer is appended to the default active workflow if not already in it.
+ */
+function ensureOfficerInDefaultWorkflow(db, officerUserId, designation) {
+  const defaultWf = db
+    .prepare(
+      `SELECT id FROM approval_workflows
+       WHERE is_active = 1
+       ORDER BY is_default DESC, id ASC
+       LIMIT 1`
+    )
+    .get();
+  if (!defaultWf) return null;
+
+  const already = db
+    .prepare(`SELECT id FROM workflow_stages WHERE workflow_id = ? AND officer_user_id = ?`)
+    .get(defaultWf.id, officerUserId);
+  if (already) return defaultWf.id;
+
+  const maxRow = db
+    .prepare(`SELECT COALESCE(MAX(stage_order), 0) AS max_order FROM workflow_stages WHERE workflow_id = ?`)
+    .get(defaultWf.id);
+  const nextOrder = (maxRow?.max_order || 0) + 1;
+  const stageLabel = `Stage ${nextOrder}: ${designation}`;
+
+  db.prepare(
+    `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
+     VALUES (?, ?, ?, ?, 1, 0)`
+  ).run(defaultWf.id, nextOrder, stageLabel, officerUserId);
+
+  return defaultWf.id;
+}
 
 function getAdminDashboardStats(req, res) {
   const db = getDb();
@@ -137,7 +170,15 @@ async function createUser(req, res) {
     }
 
     if (!VALID_ROLES.includes(role)) {
-      return res.status(400).json({ error: 'Invalid role selected.' });
+      return res.status(400).json({ error: 'Invalid role selected. Only Soldiers and Approving Officers can be added.' });
+    }
+
+    const db = getDb();
+    if (role === 'administrator') {
+      const existingAdmin = db.prepare(`SELECT id FROM users WHERE role = 'administrator'`).get();
+      if (existingAdmin) {
+        return res.status(400).json({ error: 'Only one Administrator account is permitted in the system.' });
+      }
     }
 
     if (password !== confirm_password) {
@@ -163,7 +204,6 @@ async function createUser(req, res) {
       });
     }
 
-    const db = getDb();
     const existingUsername = db
       .prepare(`SELECT id FROM users WHERE LOWER(username) = LOWER(?)`)
       .get(cleanUsername);
@@ -207,6 +247,11 @@ async function createUser(req, res) {
       );
       for (const cat of categories) {
         insertBal.run(persResult.lastInsertRowid, cat.id, currentYear, cat.default_annual_limit, now);
+      }
+
+      // Automatically add newly created active approving officer to the default approval workflow
+      if (role === 'approving_officer' && activeFlag === 1) {
+        ensureOfficerInDefaultWorkflow(db, newUserId, cleanDesignation);
       }
 
       return newUserId;
@@ -264,10 +309,19 @@ function updateUser(req, res) {
     }
 
     if (!VALID_ROLES.includes(role)) {
-      return res.status(400).json({ error: 'Invalid role selected.' });
+      return res.status(400).json({ error: 'Invalid role selected. Only Soldiers and Approving Officers can be added.' });
     }
 
     const db = getDb();
+    if (role === 'administrator') {
+      const otherAdmin = db
+        .prepare(`SELECT id FROM users WHERE role = 'administrator' AND id != ?`)
+        .get(targetId);
+      if (otherAdmin) {
+        return res.status(400).json({ error: 'Only one Administrator account is permitted in the system.' });
+      }
+    }
+
     const existing = db
       .prepare(
         `SELECT u.*, p.id AS personnel_record_id
@@ -341,6 +395,27 @@ function updateUser(req, res) {
           now,
           now
         );
+      }
+
+      if (role === 'approving_officer') {
+        const cleanDesig = String(designation).trim();
+        const cleanName = String(full_name).trim();
+        if (activeFlag === 1) {
+          ensureOfficerInDefaultWorkflow(db, targetId, cleanDesig);
+        }
+        // Keep stage labels & pending/not-forwarded assignments in sync with edited officer details
+        const existingStages = db
+          .prepare(`SELECT id, stage_order FROM workflow_stages WHERE officer_user_id = ?`)
+          .all(targetId);
+        const updStage = db.prepare(`UPDATE workflow_stages SET stage_label = ? WHERE id = ?`);
+        for (const st of existingStages) {
+          updStage.run(`Stage ${st.stage_order}: ${cleanDesig}`, st.id);
+        }
+        db.prepare(
+          `UPDATE application_officer_assignments
+           SET officer_name = ?, officer_designation = ?
+           WHERE officer_user_id = ? AND decision_status IN ('Not Forwarded', 'Pending Review')`
+        ).run(cleanName, cleanDesig, targetId);
       }
     })();
 

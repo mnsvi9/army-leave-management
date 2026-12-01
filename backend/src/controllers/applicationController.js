@@ -5,6 +5,7 @@ const {
   generateApplicationCode,
   getFullApplicationDetails,
   selectWorkflowForCategory,
+  initializeAndForwardStageOne,
 } = require('../services/workflowService');
 
 function getMyProfile(req, res) {
@@ -305,6 +306,19 @@ function createApplication(req, res) {
         `Application submitted for ${totalDays} day(s) (${category.name}).`,
         now
       );
+
+      // Automatically forward Stage 1 to the first approving officer
+      if (defaultWf) {
+        const createdAppRow = db
+          .prepare(`SELECT * FROM leave_applications WHERE id = ?`)
+          .get(resInsert.lastInsertRowid);
+        initializeAndForwardStageOne(db, {
+          applicationRow: createdAppRow,
+          workflowId: defaultWf.id,
+          staffUser: req.user,
+          verificationRemarks: 'Forwarded directly to approval chain upon submission.',
+        });
+      }
     }
 
     return { id: resInsert.lastInsertRowid, application_id: applicationCode };
@@ -339,6 +353,7 @@ function submitDraftApplication(req, res) {
   }
 
   const now = nowIso();
+  const defaultWf = selectWorkflowForCategory(db, app.category_id);
   db.transaction(() => {
     db.prepare(
       `UPDATE leave_applications SET status = 'Submitted', submitted_at = ?, updated_at = ? WHERE id = ?`
@@ -346,8 +361,18 @@ function submitDraftApplication(req, res) {
 
     db.prepare(
       `INSERT INTO application_remarks (application_id, author_user_id, author_name, author_role, remark_type, content, created_at)
-       VALUES (?, ?, ?, ?, 'submission', 'Draft application submitted for verification.', ?)`
+       VALUES (?, ?, ?, ?, 'submission', 'Draft application submitted for approval.', ?)`
     ).run(app.id, req.user.id, req.user.full_name || req.user.username, req.user.role, now);
+
+    if (defaultWf) {
+      const updatedAppRow = db.prepare(`SELECT * FROM leave_applications WHERE id = ?`).get(app.id);
+      initializeAndForwardStageOne(db, {
+        applicationRow: updatedAppRow,
+        workflowId: defaultWf.id,
+        staffUser: req.user,
+        verificationRemarks: 'Forwarded directly to approval chain upon submission.',
+      });
+    }
   })();
 
   logAudit({
@@ -433,6 +458,19 @@ function updateAndResubmitApplication(req, res) {
         `INSERT INTO application_remarks (application_id, author_user_id, author_name, author_role, remark_type, content, created_at)
          VALUES (?, ?, ?, ?, 'resubmission', 'Application updated and resubmitted by applicant following correction request.', ?)`
       ).run(app.id, req.user.id, req.user.full_name || req.user.username, req.user.role, now);
+    }
+
+    if (resubmit) {
+      const wfId = app.workflow_id || selectWorkflowForCategory(db, category.id)?.id;
+      if (wfId) {
+        const updatedAppRow = db.prepare(`SELECT * FROM leave_applications WHERE id = ?`).get(app.id);
+        initializeAndForwardStageOne(db, {
+          applicationRow: updatedAppRow,
+          workflowId: wfId,
+          staffUser: req.user,
+          verificationRemarks: 'Forwarded directly to approval chain upon resubmission.',
+        });
+      }
     }
   })();
 

@@ -166,8 +166,8 @@ export default function AdminUsersPage() {
 
   return (
     <DashboardLayout
-      title="User Registration & Account Management"
-      subtitle="Register personnel, staff, officers, and administrators directly into the central database"
+      title="Soldiers & Officers Management"
+      subtitle="Add soldiers and approving officers (officers are automatically added to the workflow) and edit account details"
       actions={
         <button
           type="button"
@@ -179,7 +179,7 @@ export default function AdminUsersPage() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-army-mossDark hover:bg-army-dark text-white text-sm font-semibold transition-colors"
         >
           <UserPlus className="w-4 h-4" />
-          Register New User
+          Add Soldier / Officer
         </button>
       }
     >
@@ -229,7 +229,6 @@ export default function AdminUsersPage() {
           >
             <option value="">All Roles</option>
             <option value="personnel">Personnel / Soldier</option>
-            <option value="admin_staff">Unit Administrative Staff</option>
             <option value="approving_officer">Approving Officer</option>
             <option value="administrator">Administrator</option>
           </select>
@@ -392,9 +391,7 @@ export default function AdminUsersPage() {
                 className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm"
               >
                 <option value="personnel">Personnel / Soldier</option>
-                <option value="admin_staff">Unit Administrative Staff</option>
-                <option value="approving_officer">Approving Officer</option>
-                <option value="administrator">Administrator</option>
+                <option value="approving_officer">Approving Officer (Auto-added to Workflow)</option>
               </select>
             </div>
             <div>
@@ -542,12 +539,14 @@ export default function AdminUsersPage() {
               <select
                 value={editForm.role || 'personnel'}
                 onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm"
+                disabled={editTarget?.role === 'administrator'}
+                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm disabled:opacity-70"
               >
                 <option value="personnel">Personnel / Soldier</option>
-                <option value="admin_staff">Unit Administrative Staff</option>
                 <option value="approving_officer">Approving Officer</option>
-                <option value="administrator">Administrator</option>
+                {editTarget?.role === 'administrator' && (
+                  <option value="administrator">Administrator</option>
+                )}
               </select>
             </div>
             <div>

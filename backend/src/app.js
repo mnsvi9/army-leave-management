@@ -48,8 +48,6 @@ app.use(morgan('dev'));
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    prototype: true,
-    notice: 'Internal Administrative Leave Management Prototype (Fictional Data Only)',
     timestamp: new Date().toISOString(),
   });
 });

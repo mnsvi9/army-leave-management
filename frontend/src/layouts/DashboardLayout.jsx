@@ -33,15 +33,6 @@ function getNavItems(role) {
       { to: '/profile', label: 'My Profile', icon: UserCircle },
     ];
   }
-  if (role === 'admin_staff') {
-    return [
-      { to: '/staff', label: 'Staff Dashboard', icon: LayoutDashboard, end: true },
-      { to: '/staff/applications', label: 'Verify & Forward', icon: SearchCheck },
-      { to: '/staff/personnel-history', label: 'Personnel History', icon: Users },
-      { to: '/reports', label: 'Reports & Exports', icon: BarChart3 },
-      { to: '/profile', label: 'My Profile', icon: UserCircle },
-    ];
-  }
   if (role === 'approving_officer') {
     return [
       { to: '/officer', label: 'Officer Dashboard', icon: LayoutDashboard, end: true },
@@ -80,7 +71,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
           </div>
           <div className="min-w-0">
             <h1 className="text-sm font-bold tracking-wide leading-tight">UNIT LEAVE PORTAL</h1>
-            <p className="text-[11px] text-army-gray truncate">LAN Administrative Prototype</p>
+            <p className="text-[11px] text-army-gray truncate">Leave Management System</p>
           </div>
         </div>
       </div>
