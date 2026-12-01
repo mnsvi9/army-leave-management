@@ -5,8 +5,11 @@ import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import api from '../services/api';
 import { formatDate, formatDateTime } from '../utils/formatters';
+import { useAuth } from '../context/AuthContext';
 
 export default function ReportsPage() {
+  const { user } = useAuth();
+  const isOfficer = user?.role === 'approving_officer';
   const [reportType, setReportType] = useState('applications');
   const [filters, setFilters] = useState({
     start_date: '',
@@ -186,21 +189,23 @@ export default function ReportsPage() {
                 className="w-full px-3 py-2 rounded-xl border border-army-gray text-xs"
               />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">Leave Type</label>
-              <select
-                value={filters.category_id}
-                onChange={(e) => setFilters({ ...filters, category_id: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-xs"
-              >
-                <option value="">All Categories</option>
-                {data.filters?.categories?.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {!isOfficer && (
+              <div>
+                <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">Leave Type</label>
+                <select
+                  value={filters.category_id}
+                  onChange={(e) => setFilters({ ...filters, category_id: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-xs"
+                >
+                  <option value="">All Categories</option>
+                  {data.filters?.categories?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="block text-[11px] font-semibold uppercase text-army-dark/60 mb-1">Status</label>
               <select
@@ -210,11 +215,9 @@ export default function ReportsPage() {
               >
                 <option value="">All Statuses</option>
                 <option value="Submitted">Submitted</option>
-                <option value="Under Verification">Under Verification</option>
                 <option value="Forwarded for Approval">Forwarded for Approval</option>
                 <option value="Approved">Approved</option>
                 <option value="Rejected">Rejected</option>
-                <option value="Correction Required">Correction Required</option>
                 <option value="Cancelled">Cancelled</option>
               </select>
             </div>
@@ -223,8 +226,8 @@ export default function ReportsPage() {
 
         {/* Printable Header */}
         <div className="hidden print:block mb-4 border-b border-army-dark pb-3">
-          <h2 className="text-lg font-bold">Unit Leave Management Prototype — Official Report ({reportType})</h2>
-          <p className="text-xs">Generated on {new Date().toLocaleString()} (Fictional Development Data)</p>
+          <h2 className="text-lg font-bold">Unit Leave Management System — Official Report ({reportType})</h2>
+          <p className="text-xs">Generated on {new Date().toLocaleString()}</p>
         </div>
 
         {/* Report Table */}

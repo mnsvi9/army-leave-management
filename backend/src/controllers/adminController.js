@@ -647,21 +647,34 @@ function updateCategory(req, res) {
     return res.status(409).json({ error: 'Another category already uses that code or name.' });
   }
 
-  db.prepare(
-    `UPDATE leave_categories
-     SET code = ?, name = ?, description = ?, default_annual_limit = ?, max_consecutive_days = ?, requires_document_note = ?, is_active = ?, updated_at = ?
-     WHERE id = ?`
-  ).run(
-    cleanCode,
-    cleanName,
-    String(description).trim(),
-    Number(default_annual_limit) || 0,
-    Number(max_consecutive_days) || 0,
-    requires_document_note ? 1 : 0,
-    is_active === 0 || is_active === false ? 0 : 1,
-    nowIso(),
-    id
-  );
+  const newLimit = Number(default_annual_limit) || 0;
+  const now = nowIso();
+  const currentYear = new Date().getUTCFullYear();
+
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE leave_categories
+       SET code = ?, name = ?, description = ?, default_annual_limit = ?, max_consecutive_days = ?, requires_document_note = ?, is_active = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(
+      cleanCode,
+      cleanName,
+      String(description).trim(),
+      newLimit,
+      Number(max_consecutive_days) || 0,
+      requires_document_note ? 1 : 0,
+      is_active === 0 || is_active === false ? 0 : 1,
+      now,
+      id
+    );
+
+    // Sync total acceptable leaves for this category across all personnel for the current year
+    db.prepare(
+      `UPDATE leave_balances
+       SET entitled_days = ?, updated_at = ?
+       WHERE category_id = ? AND year = ?`
+    ).run(newLimit, now, id, currentYear);
+  })();
 
   logAudit({
     actorUserId: req.user.id,
@@ -720,38 +733,9 @@ function listBalances(req, res) {
 }
 
 function upsertBalance(req, res) {
-  const { personnel_id, category_id, year, entitled_days, used_days = 0 } = req.body || {};
-  if (!personnel_id || !category_id || !year || entitled_days === undefined) {
-    return res.status(400).json({ error: 'personnel_id, category_id, year, and entitled_days are required.' });
-  }
-
-  const entitled = Number(entitled_days);
-  const used = Number(used_days);
-  if (Number.isNaN(entitled) || entitled < 0 || Number.isNaN(used) || used < 0) {
-    return res.status(400).json({ error: 'Entitled and used days must be non-negative numbers.' });
-  }
-
-  const db = getDb();
-  const now = nowIso();
-  db.prepare(
-    `INSERT INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT(personnel_id, category_id, year)
-     DO UPDATE SET entitled_days = excluded.entitled_days, used_days = excluded.used_days, updated_at = excluded.updated_at`
-  ).run(Number(personnel_id), Number(category_id), Number(year), entitled, used, now);
-
-  logAudit({
-    actorUserId: req.user.id,
-    actorUsername: req.user.username,
-    actorRole: req.user.role,
-    action: 'LEAVE_BALANCE_UPDATED',
-    targetType: 'leave_balance',
-    targetId: `${personnel_id}:${category_id}:${year}`,
-    details: { entitled_days: entitled, used_days: used },
-    ipAddress: getRequestIp(req),
+  return res.status(403).json({
+    error: 'Individual user balance adjustments are disabled. Edit the leave category total acceptable leaves instead.',
   });
-
-  return res.json({ message: 'Leave balance saved successfully.' });
 }
 
 function bulkAllocateYear(req, res) {

@@ -47,10 +47,6 @@ const STATUS_STYLES = {
     classes: 'bg-army-dark text-white border-army-dark',
     icon: XCircle,
   },
-  'Correction Required': {
-    classes: 'bg-army-moss/30 text-army-dark border-army-dark/40',
-    icon: AlertCircle,
-  },
   Cancelled: {
     classes: 'bg-army-gray/30 text-army-dark/70 border-army-gray',
     icon: Ban,

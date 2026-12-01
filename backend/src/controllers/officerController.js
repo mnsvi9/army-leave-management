@@ -149,7 +149,6 @@ function decideApplication(req, res) {
     const actionMap = {
       approve: 'OFFICER_APPROVED',
       reject: 'OFFICER_REJECTED',
-      request_correction: 'OFFICER_REQUESTED_CORRECTION',
     };
 
     logAudit({

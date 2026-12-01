@@ -15,7 +15,6 @@ const STATUS_OPTIONS = [
   'Forwarded for Approval',
   'Approved',
   'Rejected',
-  'Correction Required',
   'Cancelled',
 ];
 
@@ -167,7 +166,7 @@ export default function MyApplicationsPage() {
                           to={`/personnel/applications/${app.id}`}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-army-mossDark/10 hover:bg-army-mossDark hover:text-white text-army-mossDark text-xs font-semibold transition-colors"
                         >
-                          Track Chain
+                          View Details
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                       </div>

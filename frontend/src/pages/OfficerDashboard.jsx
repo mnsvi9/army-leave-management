@@ -42,11 +42,10 @@ export default function OfficerDashboard() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <StatCard title="Awaiting Review" value={stats.awaiting_review} icon={Clock} accent="dark" />
             <StatCard title="Approved by You" value={stats.approved_applications} icon={CheckCircle2} accent="moss" />
             <StatCard title="Rejected by You" value={stats.rejected_applications} icon={XCircle} />
-            <StatCard title="Correction Requests" value={stats.correction_requests} icon={AlertCircle} />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

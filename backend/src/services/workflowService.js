@@ -383,52 +383,6 @@ function processOfficerDecision(db, { applicationId, officerUser, decision, reje
     return { outcome: 'Rejected', assignmentId: assignment.id };
   }
 
-  if (decision === 'request_correction') {
-    if (!remarks || !remarks.trim()) {
-      const err = new Error('Remarks are required when requesting corrections.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const cleanRemarks = remarks.trim();
-
-    db.prepare(
-      `UPDATE application_officer_assignments
-       SET decision_status = 'Correction Required',
-           decision_at = ?,
-           officer_remarks = ?
-       WHERE id = ?`
-    ).run(now, cleanRemarks, assignment.id);
-
-    db.prepare(
-      `INSERT INTO officer_decisions (
-        assignment_id, application_id, officer_user_id, officer_name, officer_designation,
-        decision, rejection_reason, remarks, decided_at
-      ) VALUES (?, ?, ?, ?, ?, 'Correction Required', NULL, ?, ?)`
-    ).run(
-      assignment.id,
-      app.id,
-      officerUser.id,
-      assignment.officer_name,
-      assignment.officer_designation,
-      cleanRemarks,
-      now
-    );
-
-    db.prepare(
-      `INSERT INTO application_remarks (application_id, author_user_id, author_name, author_role, remark_type, content, created_at)
-       VALUES (?, ?, ?, ?, 'correction_request', ?, ?)`
-    ).run(app.id, officerUser.id, assignment.officer_name, officerUser.role, cleanRemarks, now);
-
-    db.prepare(
-      `UPDATE leave_applications
-       SET status = 'Correction Required', updated_at = ?
-       WHERE id = ?`
-    ).run(now, app.id);
-
-    return { outcome: 'Correction Required', assignmentId: assignment.id };
-  }
-
   if (decision === 'approve') {
     const cleanRemarks = remarks ? remarks.trim() : null;
 

@@ -188,6 +188,20 @@ function seedIfEmpty(forceReset = false) {
         })();
       } catch (_) {}
 
+      // Auto-migration 6: Remove Correction Required status from existing records
+      try {
+        db.transaction(() => {
+          db.prepare(
+            `UPDATE leave_applications SET status = 'Forwarded for Approval' WHERE status = 'Correction Required'`
+          ).run();
+          db.prepare(
+            `UPDATE application_officer_assignments SET decision_status = 'Pending Review', decision_at = NULL WHERE decision_status = 'Correction Required'`
+          ).run();
+          db.prepare(`DELETE FROM officer_decisions WHERE decision = 'Correction Required'`).run();
+          db.prepare(`DELETE FROM application_remarks WHERE remark_type = 'correction_request'`).run();
+        })();
+      } catch (_) {}
+
       return { seeded: false, reason: 'Database already contains user records.' };
     }
   }
@@ -558,7 +572,7 @@ function seedIfEmpty(forceReset = false) {
     );
     insertRemark.run(app2Id, officer2.userId, 'Maj. Meera Deshmukh (Dev)', 'approving_officer', 'rejection', 'Annual communication readiness exercise is scheduled from 01 Dec to 07 Dec. Please reapply after 08 Dec once minimum company strength is restored.', `${currentYear}-11-22T15:40:00Z`);
 
-    // Application 3: Correction Required (Officer 1 Requested Correction, Officer 2..4 Not Forwarded)
+    // Application 3: Forwarded for Approval (Stage 1 Pending Review)
     const app3Id = insertApp.run(
       `LVE-${currentYear}-0003`,
       soldier1.personnelRowId,
@@ -569,32 +583,24 @@ function seedIfEmpty(forceReset = false) {
       6,
       'Post-dental surgery recovery advised by clinic.',
       '90000-40001',
-      'Correction Required',
+      'Forwarded for Approval',
       null,
       `${currentYear}-11-24T08:45:00Z`,
-      'Forwarded for initial review.',
+      null,
       `${currentYear}-11-23T12:10:00Z`,
       null,
       `${currentYear}-11-23T12:10:00Z`,
       `${currentYear}-11-24T17:20:00Z`
     ).lastInsertRowid;
 
-    const a3s1 = insertAssign.run(
+    insertAssign.run(
       app3Id, 1, 'Stage 1: Platoon Commander', officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
       1, 'Forwarded', `${currentYear}-11-24T08:46:00Z`, null,
-      'Correction Required', `${currentYear}-11-24T17:20:00Z`, null,
-      'Please specify full residential recovery address in contact details and note the MI Room reference number in your leave reason.'
-    ).lastInsertRowid;
+      'Pending Review', null, null, null
+    );
     insertAssign.run(app3Id, 2, 'Stage 2: Company Commander', officer2.userId, 'Maj. Meera Deshmukh (Dev)', 'Company Commander', 1, 'Not Forwarded', null, null, 'Not Forwarded', null, null, null);
     insertAssign.run(app3Id, 3, 'Stage 3: Unit Adjutant', officer3.userId, 'Lt. Col. Harpreet Gill (Dev)', 'Unit Adjutant', 1, 'Not Forwarded', null, null, 'Not Forwarded', null, null, null);
     insertAssign.run(app3Id, 4, 'Stage 4: Commanding Officer', officer4.userId, 'Col. Devendra Menon (Dev)', 'Commanding Officer', 1, 'Not Forwarded', null, null, 'Not Forwarded', null, null, null);
-    insertDecision.run(
-      a3s1, app3Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'Platoon Commander',
-      'Correction Required', null,
-      'Please specify full residential recovery address in contact details and note the MI Room reference number in your leave reason.',
-      `${currentYear}-11-24T17:20:00Z`
-    );
-    insertRemark.run(app3Id, officer1.userId, 'Capt. Vikram Rathore (Dev)', 'approving_officer', 'correction_request', 'Please specify full residential recovery address in contact details and note the MI Room reference number in your leave reason.', `${currentYear}-11-24T17:20:00Z`);
 
     // Application 4: Fully Approved (4-stage completed)
     const app4Id = insertApp.run(

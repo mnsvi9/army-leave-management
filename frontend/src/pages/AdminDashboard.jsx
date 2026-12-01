@@ -101,7 +101,6 @@ export default function AdminDashboard() {
                   { label: 'Forwarded for Approval', val: leaves.forwarded_count },
                   { label: 'Approved', val: leaves.approved_count },
                   { label: 'Rejected', val: leaves.rejected_count },
-                  { label: 'Correction Required', val: leaves.correction_count },
                   { label: 'Cancelled', val: leaves.cancelled_count },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-army-gray/30 last:border-b-0">
