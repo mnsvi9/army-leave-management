@@ -157,31 +157,34 @@ export default function ProfilePage() {
             </dl>
           </div>
 
-          {/* Leave Balances */}
-          <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
-            <h3 className="text-base font-bold text-army-dark mb-4">
-              Configured Leave Balances ({new Date().getFullYear()})
-            </h3>
-            {balances.length === 0 ? (
-              <p className="text-sm text-army-dark/65">No leave balances configured for the current year.</p>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                {balances.map((b) => (
-                  <div key={b.id} className="rounded-xl border border-army-gray/50 bg-[#F6F7F4] p-4">
-                    <p className="text-xs font-bold text-army-mossDark">{b.category_code}</p>
-                    <p className="text-sm font-semibold text-army-dark">{b.category_name}</p>
-                    <div className="mt-3 flex items-baseline justify-between">
-                      <span className="text-xl font-bold text-army-dark">{b.remaining_days}</span>
-                      <span className="text-xs text-army-dark/65">of {b.entitled_days} days left</span>
+          {/* Leave Balances (hidden for Administrator) */}
+          {profile?.role !== 'administrator' && (
+            <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
+              <h3 className="text-base font-bold text-army-dark mb-4">
+                Configured Leave Balances ({new Date().getFullYear()})
+              </h3>
+              {balances.length === 0 ? (
+                <p className="text-sm text-army-dark/65">No leave balances configured for the current year.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                  {balances.map((b) => (
+                    <div key={b.id} className="rounded-xl border border-army-gray/50 bg-[#F6F7F4] p-4">
+                      <p className="text-xs font-bold text-army-mossDark">{b.category_code}</p>
+                      <p className="text-sm font-semibold text-army-dark">{b.category_name}</p>
+                      <div className="mt-3 flex items-baseline justify-between">
+                        <span className="text-xl font-bold text-army-dark">{b.remaining_days}</span>
+                        <span className="text-xs text-army-dark/65">of {b.entitled_days} days left</span>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
-          {/* Applied Leaves Overview Summary Section */}
-          <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
+          {/* Applied Leaves Overview Summary Section (hidden for Administrator) */}
+          {profile?.role !== 'administrator' && (
+            <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4 pb-4 border-b border-army-gray/40">
               <div className="flex items-center gap-2.5">
                 <Calendar className="w-5 h-5 text-army-mossDark" />
@@ -278,7 +281,8 @@ export default function ProfilePage() {
                 </table>
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 

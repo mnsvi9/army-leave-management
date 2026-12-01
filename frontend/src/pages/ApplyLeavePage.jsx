@@ -12,6 +12,19 @@ function computeInclusiveDays(start, end) {
   return Math.round((e - s) / 86400000) + 1;
 }
 
+function splitContactDuringLeave(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return { phone: '', address: '' };
+  const sepIdx = s.indexOf(' | ') !== -1 ? s.indexOf(' | ') : s.indexOf(' / ');
+  if (sepIdx !== -1) {
+    return {
+      phone: s.slice(0, sepIdx).trim(),
+      address: s.slice(sepIdx + 3).trim(),
+    };
+  }
+  return { phone: '', address: s };
+}
+
 export default function ApplyLeavePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -24,7 +37,8 @@ export default function ApplyLeavePage() {
     start_date: '',
     end_date: '',
     reason: '',
-    contact_during_leave: '',
+    contact_phone: '',
+    leave_address: '',
   });
   const [editingApp, setEditingApp] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -45,13 +59,15 @@ export default function ApplyLeavePage() {
         if (editId) {
           const appRes = await api.get(`/applications/${editId}`);
           const app = appRes.data.application;
+          const parsed = splitContactDuringLeave(app.contact_during_leave);
           setEditingApp(app);
           setForm({
             category_id: String(app.category_id),
             start_date: app.start_date,
             end_date: app.end_date,
             reason: app.reason,
-            contact_during_leave: app.contact_during_leave,
+            contact_phone: parsed.phone,
+            leave_address: parsed.address,
           });
         } else if (cats.length > 0) {
           setForm((prev) => ({ ...prev, category_id: String(cats[0].id) }));
@@ -71,7 +87,14 @@ export default function ApplyLeavePage() {
 
   const handleSubmit = async (saveAsDraft) => {
     setError('');
-    if (!form.category_id || !form.start_date || !form.end_date || !form.reason.trim() || !form.contact_during_leave.trim()) {
+    if (
+      !form.category_id ||
+      !form.start_date ||
+      !form.end_date ||
+      !form.reason.trim() ||
+      !form.contact_phone.trim() ||
+      !form.leave_address.trim()
+    ) {
       setError('Please complete all required fields.');
       return;
     }
@@ -80,20 +103,32 @@ export default function ApplyLeavePage() {
       return;
     }
 
+    const combinedContact = `${form.contact_phone.trim()} | ${form.leave_address.trim()}`;
+
     setSubmitting(true);
     try {
       let targetAppId = null;
       if (editingApp) {
         const res = await api.put(`/applications/${editingApp.id}`, {
-          ...form,
           category_id: Number(form.category_id),
+          start_date: form.start_date,
+          end_date: form.end_date,
+          reason: form.reason,
+          contact_phone: form.contact_phone.trim(),
+          leave_address: form.leave_address.trim(),
+          contact_during_leave: combinedContact,
           resubmit: !saveAsDraft,
         });
         targetAppId = res.data.application.id;
       } else {
         const res = await api.post('/applications', {
-          ...form,
           category_id: Number(form.category_id),
+          start_date: form.start_date,
+          end_date: form.end_date,
+          reason: form.reason,
+          contact_phone: form.contact_phone.trim(),
+          leave_address: form.leave_address.trim(),
+          contact_during_leave: combinedContact,
           save_as_draft: saveAsDraft,
         });
         targetAppId = res.data.application.id;
@@ -204,18 +239,33 @@ export default function ApplyLeavePage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
-                  Contact Information & Address During Leave *
-                </label>
-                <input
-                  type="text"
-                  value={form.contact_during_leave}
-                  onChange={(e) => setForm({ ...form, contact_during_leave: e.target.value })}
-                  placeholder="Phone number and leave station / residential address"
-                  required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                    Phone Number During Leave *
+                  </label>
+                  <input
+                    type="tel"
+                    value={form.contact_phone}
+                    onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
+                    placeholder="e.g., 9876543210"
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                    Address During Leave *
+                  </label>
+                  <input
+                    type="text"
+                    value={form.leave_address}
+                    onChange={(e) => setForm({ ...form, leave_address: e.target.value })}
+                    placeholder="House No, Village/Street, Post, District, State, PIN"
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-army-gray/40">

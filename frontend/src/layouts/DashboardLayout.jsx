@@ -36,8 +36,7 @@ function getNavItems(role) {
     return [
       { to: '/officer', label: 'Officer Dashboard', icon: LayoutDashboard, end: true },
       { to: '/officer/reviews', label: 'Review Applications', icon: CheckSquare },
-      { to: '/officer/history', label: 'My Decision History', icon: History },
-      { to: '/reports', label: 'Approval Reports', icon: BarChart3 },
+      { to: '/officer/history', label: 'History', icon: History },
       { to: '/profile', label: 'My Profile', icon: UserCircle },
     ];
   }

@@ -222,12 +222,19 @@ function createApplication(req, res) {
     end_date,
     reason,
     contact_during_leave,
+    contact_phone,
+    leave_address,
     save_as_draft = false,
   } = req.body || {};
 
-  if (!category_id || !start_date || !end_date || !reason || !contact_during_leave) {
+  const resolvedContact =
+    contact_phone && leave_address
+      ? `${String(contact_phone).trim()} | ${String(leave_address).trim()}`
+      : contact_during_leave;
+
+  if (!category_id || !start_date || !end_date || !reason || !resolvedContact) {
     return res.status(400).json({
-      error: 'Leave type, start date, end date, reason, and contact information during leave are required.',
+      error: 'Leave type, start date, end date, reason, phone number, and address during leave are required.',
     });
   }
 
@@ -287,7 +294,7 @@ function createApplication(req, res) {
         end_date,
         totalDays,
         String(reason).trim(),
-        String(contact_during_leave).trim(),
+        String(resolvedContact).trim(),
         initialStatus,
         save_as_draft ? null : now,
         now,
@@ -409,8 +416,15 @@ function updateAndResubmitApplication(req, res) {
     end_date = app.end_date,
     reason = app.reason,
     contact_during_leave = app.contact_during_leave,
+    contact_phone,
+    leave_address,
     resubmit = true,
   } = req.body || {};
+
+  const resolvedContact =
+    contact_phone && leave_address
+      ? `${String(contact_phone).trim()} | ${String(leave_address).trim()}`
+      : contact_during_leave;
 
   const totalDays = calculateInclusiveDays(start_date, end_date);
   if (totalDays === null) {
@@ -445,7 +459,7 @@ function updateAndResubmitApplication(req, res) {
       end_date,
       totalDays,
       String(reason).trim(),
-      String(contact_during_leave).trim(),
+      String(resolvedContact).trim(),
       nextStatus,
       resubmit ? now : null,
       now,

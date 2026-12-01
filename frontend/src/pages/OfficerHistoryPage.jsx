@@ -18,7 +18,7 @@ export default function OfficerHistoryPage() {
 
   return (
     <DashboardLayout
-      title="My Decision History"
+      title="History"
       subtitle="Chronological log of all leave approvals and rejections recorded by you"
     >
       <div className="bg-white rounded-2xl border border-army-gray/60 shadow-sm overflow-hidden">
