@@ -16,7 +16,6 @@ import {
   LogOut,
   Menu,
   X,
-  Shield,
   Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -66,8 +65,8 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
     <div className="flex flex-col h-full bg-army-dark text-white">
       <div className="px-5 py-5 border-b border-white/10">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-army-mossDark flex items-center justify-center border border-army-moss/40 shrink-0">
-            <Shield className="w-5 h-5 text-white" />
+          <div className="w-10 h-14 rounded-lg bg-white p-1 ring-1 ring-army-moss/40 shrink-0">
+            <img src="/logo.png" alt="" width="246" height="400" className="w-full h-full object-contain" />
           </div>
           <div className="min-w-0">
             <h1 className="text-sm font-bold uppercase tracking-wider leading-tight">Unit Leave Portal</h1>

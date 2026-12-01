@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { Shield, Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { Lock, User, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractErrorMessage } from '../services/api';
 import { getHomeRouteForRole } from '../utils/formatters';
@@ -41,8 +41,8 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-[#F6F7F4] p-4 sm:p-8">
       <div className="w-full max-w-md rounded-2xl overflow-hidden shadow-xl border border-army-gray/60 bg-white">
         <div className="bg-army-dark text-white px-8 py-6 flex items-center gap-4 border-b border-army-mossDark">
-          <div className="w-11 h-11 rounded-xl bg-army-mossDark border border-army-moss/40 flex items-center justify-center shrink-0">
-            <Shield className="w-6 h-6 text-white" />
+          <div className="w-16 h-[6.5rem] rounded-xl bg-white p-1.5 ring-1 ring-army-moss/40 shrink-0">
+            <img src="/logo.png" alt="" width="246" height="400" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight">Unit Leave Management System</h1>
