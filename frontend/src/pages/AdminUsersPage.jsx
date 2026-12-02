@@ -167,7 +167,7 @@ export default function AdminUsersPage() {
   return (
     <DashboardLayout
       title="Soldiers & Officers Management"
-      subtitle="Add soldiers and approving officers (officers are automatically added to the workflow) and edit account details"
+      subtitle="Add soldiers and approving officers"
       actions={
         <button
           type="button"
