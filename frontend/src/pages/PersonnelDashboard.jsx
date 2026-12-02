@@ -7,6 +7,7 @@ import {
   Award,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
+import DashboardGrid from '../components/DashboardGrid';
 import StatusBadge from '../components/StatusBadge';
 import LeaveCertificate from '../components/LeaveCertificate';
 import api, { extractErrorMessage } from '../services/api';
@@ -69,99 +70,102 @@ export default function PersonnelDashboard() {
               {certError}
             </div>
           )}
+          <DashboardGrid
+            layoutKey="personnel"
+            items={[
+              { id: 'recent-apps', title: 'Recent Applications', size: 'lg', node: (
+                <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-base font-bold text-army-dark">Recent Applications</h3>
+                    <Link
+                      to="/personnel/applications"
+                      className="text-xs font-semibold text-army-mossDark hover:underline inline-flex items-center gap-1"
+                    >
+                      View All <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Recent Applications & Leave Certificate Action */}
-            <div className="lg:col-span-2 bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-army-dark">Recent Applications</h3>
-                <Link
-                  to="/personnel/applications"
-                  className="text-xs font-semibold text-army-mossDark hover:underline inline-flex items-center gap-1"
-                >
-                  View All <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              {recentApplications.length === 0 ? (
-                <p className="text-sm text-army-dark/65 py-6 text-center">
-                  No leave applications submitted yet.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {recentApplications.map((app) => {
-                    return (
-                      <div
-                        key={app.id}
-                        className="rounded-xl border border-army-gray/60 hover:border-army-mossDark p-4 transition-colors bg-[#FAFBF9] hover:bg-white"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Link
-                            to={`/personnel/applications/${app.id}`}
-                            className="flex items-center gap-2 hover:underline"
+                  {recentApplications.length === 0 ? (
+                    <p className="text-sm text-army-dark/65 py-6 text-center">
+                      No leave applications submitted yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {recentApplications.map((app) => {
+                        return (
+                          <div
+                            key={app.id}
+                            className="rounded-xl border border-army-gray/60 hover:border-army-mossDark p-4 transition-colors bg-[#FAFBF9] hover:bg-white"
                           >
-                            <span className="font-mono text-xs font-bold text-army-mossDark">
-                              {app.application_id}
-                            </span>
-                            <span className="text-army-gray">·</span>
-                            <span className="text-sm font-semibold text-army-dark">
-                              {app.category_name}
-                            </span>
-                          </Link>
-                          <div className="flex items-center gap-2">
-                            <StatusBadge status={app.status} />
-                            {app.status === 'Approved' && (
-                              <button
-                                type="button"
-                                onClick={() => openCertificate(app.id)}
-                                disabled={certLoading}
-                                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#4B5320] hover:bg-[#2B310A] text-white text-xs font-bold transition-colors shadow-sm disabled:opacity-50"
-                                title="View & Download Leave Certificate"
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <Link
+                                to={`/personnel/applications/${app.id}`}
+                                className="flex items-center gap-2 hover:underline"
                               >
-                                <Award className="w-3.5 h-3.5 text-[#929A68]" />
-                                Leave Certificate
-                              </button>
-                            )}
+                                <span className="font-mono text-xs font-bold text-army-mossDark">
+                                  {app.application_id}
+                                </span>
+                                <span className="text-army-gray">·</span>
+                                <span className="text-sm font-semibold text-army-dark">
+                                  {app.category_name}
+                                </span>
+                              </Link>
+                              <div className="flex items-center gap-2">
+                                <StatusBadge status={app.status} />
+                                {app.status === 'Approved' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openCertificate(app.id)}
+                                    disabled={certLoading}
+                                    className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#4B5320] hover:bg-[#2B310A] text-white text-xs font-bold transition-colors shadow-sm disabled:opacity-50"
+                                    title="View & Download Leave Certificate"
+                                  >
+                                    <Award className="w-3.5 h-3.5 text-[#929A68]" />
+                                    Leave Certificate
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-army-dark/70">
+                              <span>
+                                {formatDate(app.start_date)} to {formatDate(app.end_date)} ({app.total_days} days)
+                              </span>
+                            </div>
                           </div>
-                        </div>
-
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-army-dark/70">
-                          <span>
-                            {formatDate(app.start_date)} to {formatDate(app.end_date)} ({app.total_days} days)
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Recent Updates */}
-            <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
-              <div className="flex items-center gap-2 mb-4">
-                <Bell className="w-4 h-4 text-army-mossDark" />
-                <h3 className="text-base font-bold text-army-dark">Recent Updates</h3>
-              </div>
-
-              {recentUpdates.length === 0 ? (
-                <p className="text-sm text-army-dark/65 py-6 text-center">No recent updates.</p>
-              ) : (
-                <div className="space-y-3">
-                  {recentUpdates.map((upd) => (
-                    <div key={upd.id} className="rounded-xl border border-army-gray/40 bg-[#F6F7F4] p-3">
-                      <div className="flex items-center justify-between gap-2 text-2xs">
-                        <span className="font-mono font-bold text-army-mossDark">{upd.application_code}</span>
-                        <span className="text-army-dark/60">{formatDateTime(upd.created_at)}</span>
-                      </div>
-                      <p className="text-xs font-semibold text-army-dark mt-1">{upd.author_name}</p>
-                      <p className="text-xs text-army-dark/80 mt-0.5 line-clamp-3">{upd.content}</p>
+                        );
+                      })}
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
+              ) },
+              { id: 'updates', title: 'Recent Updates', size: 'sm', node: (
+                <div className="bg-white rounded-2xl border border-army-gray/60 p-5 shadow-sm">
+                  <div className="flex items-center gap-2 mb-4">
+                    <Bell className="w-4 h-4 text-army-mossDark" />
+                    <h3 className="text-base font-bold text-army-dark">Recent Updates</h3>
+                  </div>
+
+                  {recentUpdates.length === 0 ? (
+                    <p className="text-sm text-army-dark/65 py-6 text-center">No recent updates.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {recentUpdates.map((upd) => (
+                        <div key={upd.id} className="rounded-xl border border-army-gray/40 bg-[#F6F7F4] p-3">
+                          <div className="flex items-center justify-between gap-2 text-2xs">
+                            <span className="font-mono font-bold text-army-mossDark">{upd.application_code}</span>
+                            <span className="text-army-dark/60">{formatDateTime(upd.created_at)}</span>
+                          </div>
+                          <p className="text-xs font-semibold text-army-dark mt-1">{upd.author_name}</p>
+                          <p className="text-xs text-army-dark/80 mt-0.5 line-clamp-3">{upd.content}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) },
+            ]}
+          />
         </div>
       )}
 
