@@ -11,6 +11,9 @@ import {
   XCircle,
   Award,
   UserCircle,
+  CheckCircle2,
+  Circle,
+  ArrowDown,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
@@ -21,6 +24,56 @@ import ApplicantProfileModal from '../components/ApplicantProfileModal';
 import api, { extractErrorMessage } from '../services/api';
 import { formatDate, formatDateTime, formatRole } from '../utils/formatters';
 import { useAuth } from '../context/AuthContext';
+
+const FLOW_STYLES = {
+  approved: { box: 'border-[#2E7D32] bg-[#EDF7EE]', icon: 'text-[#2E7D32]', tag: 'bg-[#2E7D32] text-white', Icon: CheckCircle2 },
+  rejected: { box: 'border-[#C62828] bg-[#FDEDED]', icon: 'text-[#C62828]', tag: 'bg-[#C62828] text-white', Icon: XCircle },
+  step: { box: 'border-army-reseda/60 bg-[#F6F7F4]', icon: 'text-army-reseda', tag: 'bg-army-moss/30 text-army-dark', Icon: Circle },
+  waiting: { box: 'border-dashed border-army-gray bg-white', icon: 'text-army-gray', tag: 'bg-army-gray/30 text-army-dark/70', Icon: Circle },
+};
+
+// Soldier view: each remark is one step of the approval flow, ending in the final outcome.
+function RemarksFlowchart({ remarks, status }) {
+  const steps = remarks.map((rem) => ({
+    key: rem.id,
+    kind: rem.remark_type === 'approval' ? 'approved' : rem.remark_type === 'rejection' ? 'rejected' : 'step',
+    title: rem.remark_type.replace('_', ' '),
+    who: `${rem.author_name} · ${formatRole(rem.author_role)}`,
+    when: formatDateTime(rem.created_at),
+    text: rem.content,
+  }));
+  steps.push(
+    status === 'Approved'
+      ? { key: 'end', kind: 'approved', title: 'Leave approved' }
+      : status === 'Rejected'
+      ? { key: 'end', kind: 'rejected', title: 'Leave rejected' }
+      : { key: 'end', kind: 'waiting', title: status === 'Cancelled' ? 'Cancelled' : `Awaiting next step (${status})` }
+  );
+
+  return (
+    <ol className="flex flex-col items-stretch max-w-xl mx-auto">
+      {steps.map((s, i) => {
+        const st = FLOW_STYLES[s.kind];
+        return (
+          <li key={s.key} className="flex flex-col items-center">
+            <div className={`w-full rounded-xl border-2 p-3.5 ${st.box}`}>
+              <div className="flex items-center gap-2">
+                <st.Icon className={`w-5 h-5 shrink-0 ${st.icon}`} aria-hidden="true" />
+                <span className={`px-2 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider ${st.tag}`}>
+                  {s.title}
+                </span>
+                {s.when && <span className="ml-auto text-2xs text-army-dark/60">{s.when}</span>}
+              </div>
+              {s.who && <p className="text-xs font-semibold text-army-dark mt-2">{s.who}</p>}
+              {s.text && <p className="text-sm text-army-dark mt-1 whitespace-pre-wrap">{s.text}</p>}
+            </div>
+            {i < steps.length - 1 && <ArrowDown className="w-5 h-5 my-1 text-army-gray" aria-hidden="true" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function ApplicationDetailsPage() {
   const { id } = useParams();
@@ -354,6 +407,8 @@ export default function ApplicationDetailsPage() {
 
               {!visibleRemarks || visibleRemarks.length === 0 ? (
                 <p className="text-sm text-army-dark/65">No remarks recorded yet.</p>
+              ) : user?.role === 'personnel' ? (
+                <RemarksFlowchart remarks={visibleRemarks} status={application.status} />
               ) : (
                 <div className="space-y-3">
                   {visibleRemarks.map((rem) => (
