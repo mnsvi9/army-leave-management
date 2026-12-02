@@ -11,6 +11,7 @@ const applicationRoutes = require('./routes/applicationRoutes');
 const staffRoutes = require('./routes/staffRoutes');
 const officerRoutes = require('./routes/officerRoutes');
 const reportRoutes = require('./routes/reportRoutes');
+const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
 
@@ -58,6 +59,7 @@ app.use('/api/applications', applicationRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/officer', officerRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/public', publicRoutes);
 
 // Serve the built React frontend from the same server/port, so LAN clients
 // only need http://<host-ip>:<PORT> and API calls stay same-origin.

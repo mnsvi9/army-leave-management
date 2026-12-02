@@ -53,9 +53,9 @@ async function seedIfEmpty(forceReset = false) {
       const userId = userRes.insertId;
 
       const persRes = await execute(
-        `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, personnelId, fullName, designation, unit, contactNumber, permanentAddress || null, now, now],
+        `INSERT INTO personnel (user_id, personnel_id, full_name, designation, rank_category, unit, contact_number, permanent_address, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [userId, personnelId, fullName, designation, role === 'approving_officer' ? 'OFFR' : 'OR', unit, contactNumber, permanentAddress || null, now, now],
         conn
       );
       return { userId, personnelRowId: persRes.insertId };

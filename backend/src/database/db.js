@@ -102,6 +102,21 @@ async function initializeDatabase() {
     if (colCheck[0][0].cnt === 0) {
       await setupConn.query(`ALTER TABLE personnel ADD COLUMN permanent_address TEXT NULL AFTER contact_number`);
     }
+
+    // Safe migration: add rank_category (OFFR / JCO / OR); officers start as OFFR, admins can correct it
+    const rankCheck = await setupConn.query(
+      `SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'personnel' AND COLUMN_NAME = 'rank_category'`,
+      [cfg.database]
+    );
+    if (rankCheck[0][0].cnt === 0) {
+      await setupConn.query(
+        `ALTER TABLE personnel ADD COLUMN rank_category ENUM('OFFR', 'JCO', 'OR') NOT NULL DEFAULT 'OR' AFTER designation`
+      );
+      await setupConn.query(
+        `UPDATE personnel p JOIN users u ON u.id = p.user_id SET p.rank_category = 'OFFR' WHERE u.role = 'approving_officer'`
+      );
+    }
   } finally {
     await setupConn.end();
   }

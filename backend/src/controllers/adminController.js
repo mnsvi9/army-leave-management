@@ -4,6 +4,9 @@ const { logAudit, getRequestIp } = require('../services/auditService');
 const { nowIso } = require('../utils/dateUtils');
 
 const VALID_ROLES = ['personnel', 'approving_officer', 'administrator'];
+const RANK_CATEGORIES = ['OFFR', 'JCO', 'OR'];
+const cleanRankCategory = (value, role) =>
+  RANK_CATEGORIES.includes(value) ? value : role === 'approving_officer' ? 'OFFR' : 'OR';
 
 /**
  * Ensures an active approving officer is appended to the default active workflow if not already in it.
@@ -128,6 +131,7 @@ async function listUsers(req, res) {
       p.personnel_id,
       p.full_name,
       p.designation,
+      p.rank_category,
       p.unit,
       p.contact_number,
       p.permanent_address
@@ -151,6 +155,7 @@ async function createUser(req, res) {
       confirm_password,
       role,
       designation,
+      rank_category,
       unit,
       contact_number = '',
       permanent_address = '',
@@ -228,9 +233,9 @@ async function createUser(req, res) {
       const newUserId = userResult.insertId;
 
       const persResult = await execute(
-        `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanUnit, cleanContact, cleanPermAddr, now, now],
+        `INSERT INTO personnel (user_id, personnel_id, full_name, designation, rank_category, unit, contact_number, permanent_address, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanRankCategory(rank_category, role), cleanUnit, cleanContact, cleanPermAddr, now, now],
         conn
       );
 
@@ -274,7 +279,7 @@ async function createUser(req, res) {
 
     const created = await queryOne(
       `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at,
-              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address
        FROM users u LEFT JOIN personnel p ON p.user_id = u.id
        WHERE u.id = ?`,
       [createdUserId]
@@ -296,6 +301,7 @@ async function updateUser(req, res) {
       username,
       role,
       designation,
+      rank_category,
       unit,
       contact_number,
       permanent_address,
@@ -369,12 +375,13 @@ async function updateUser(req, res) {
       if (existing.personnel_record_id) {
         await execute(
           `UPDATE personnel
-           SET personnel_id = ?, full_name = ?, designation = ?, unit = ?, contact_number = ?, permanent_address = ?, updated_at = ?
+           SET personnel_id = ?, full_name = ?, designation = ?, rank_category = ?, unit = ?, contact_number = ?, permanent_address = ?, updated_at = ?
            WHERE user_id = ?`,
           [
             cleanPersonnelId,
             String(full_name).trim(),
             String(designation).trim(),
+            cleanRankCategory(rank_category, role),
             String(unit).trim(),
             contact_number ? String(contact_number).trim() : null,
             permanent_address ? String(permanent_address).trim() : null,
@@ -385,13 +392,14 @@ async function updateUser(req, res) {
         );
       } else {
         await execute(
-          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, rank_category, unit, contact_number, permanent_address, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             targetId,
             cleanPersonnelId,
             String(full_name).trim(),
             String(designation).trim(),
+            cleanRankCategory(rank_category, role),
             String(unit).trim(),
             contact_number ? String(contact_number).trim() : null,
             permanent_address ? String(permanent_address).trim() : null,
@@ -443,7 +451,7 @@ async function updateUser(req, res) {
 
     const updated = await queryOne(
       `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at, u.last_login_at,
-              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address
        FROM users u LEFT JOIN personnel p ON p.user_id = u.id
        WHERE u.id = ?`,
       [targetId]

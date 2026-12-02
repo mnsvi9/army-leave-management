@@ -23,6 +23,7 @@ const EMPTY_CREATE_FORM = {
   confirm_password: '',
   role: 'personnel',
   designation: '',
+  rank_category: '',
   unit: '',
   contact_number: '',
   permanent_address: '',
@@ -98,6 +99,7 @@ export default function AdminUsersPage() {
       username: u.username || '',
       role: u.role || 'personnel',
       designation: u.designation || '',
+      rank_category: u.rank_category || 'OR',
       unit: u.unit || '',
       contact_number: u.contact_number || '',
       permanent_address: u.permanent_address || '',
@@ -273,7 +275,10 @@ export default function AdminUsersPage() {
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-army-dark">{u.username}</td>
                       <td className="px-4 py-3.5 whitespace-nowrap text-xs font-semibold text-army-dark">{formatRole(u.role)}</td>
                       <td className="px-4 py-3.5 text-xs">
-                        <p className="font-medium text-army-dark">{u.designation}</p>
+                        <p className="font-medium text-army-dark">
+                          {u.designation}
+                          {u.rank_category && <span className="ml-1.5 text-army-mossDark font-bold">· {u.rank_category}</span>}
+                        </p>
                         <p className="text-army-dark/65">{u.unit}</p>
                       </td>
                       <td className="px-4 py-3.5">
@@ -428,6 +433,20 @@ export default function AdminUsersPage() {
               />
             </div>
             <div>
+              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Rank Category *</label>
+              <select
+                required
+                value={createForm.rank_category || ''}
+                onChange={(e) => setCreateForm({ ...createForm, rank_category: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm"
+              >
+                <option value="" disabled>Select OFFR / JCO / OR</option>
+                <option value="OFFR">OFFR (Officer)</option>
+                <option value="JCO">JCO (Junior Commissioned Officer)</option>
+                <option value="OR">OR (Other Ranks)</option>
+              </select>
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-army-dark/80 mb-1">Unit / Department *</label>
               <input
                 type="text"
@@ -558,6 +577,20 @@ export default function AdminUsersPage() {
                 onChange={(e) => setEditForm({ ...editForm, designation: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
               />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Rank Category *</label>
+              <select
+                required
+                value={editForm.rank_category || ''}
+                onChange={(e) => setEditForm({ ...editForm, rank_category: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm"
+              >
+                <option value="" disabled>Select OFFR / JCO / OR</option>
+                <option value="OFFR">OFFR (Officer)</option>
+                <option value="JCO">JCO (Junior Commissioned Officer)</option>
+                <option value="OR">OR (Other Ranks)</option>
+              </select>
             </div>
             <div>
               <label className="block text-xs font-semibold text-army-dark/80 mb-1">Unit *</label>

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS personnel (
   personnel_id VARCHAR(64) NOT NULL UNIQUE,
   full_name VARCHAR(150) NOT NULL,
   designation VARCHAR(150) NOT NULL,
+  rank_category ENUM('OFFR', 'JCO', 'OR') NOT NULL DEFAULT 'OR',
   unit VARCHAR(150) NOT NULL,
   contact_number VARCHAR(64) NULL,
   permanent_address TEXT NULL,
