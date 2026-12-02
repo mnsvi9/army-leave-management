@@ -1,4 +1,4 @@
-const { queryOne, queryAll, execute, withTransaction, getPool } = require('../database/db');
+const { queryOne, queryAll, execute, withTransaction } = require('../database/db');
 const { hashPassword } = require('../utils/password');
 const { logAudit, getRequestIp } = require('../services/auditService');
 const { nowIso } = require('../utils/dateUtils');
@@ -1038,97 +1038,7 @@ async function listAuditLogs(req, res) {
   return res.json({ logs });
 }
 
-// ---------------------------------------------------------------------------
-// SQL Editor (administrator only)
-// ---------------------------------------------------------------------------
-const SQL_MAX_ROWS = 500;
-const SQL_TIMEOUT_MS = 10000;
-// The app connects as a powerful MySQL user: block statements that touch files on the host,
-// manage accounts or server settings, or switch/drop databases.
-const SQL_BLOCKED_ANYWHERE = /\b(into\s+(outfile|dumpfile)|load\s+data|load_file)\b/i;
-const SQL_BLOCKED_START =
-  /^\s*(set|use|grant|revoke|shutdown|kill|flush|install|uninstall|lock|unlock|handler|call|prepare|execute|deallocate|load|(create|drop|alter|rename)\s+(user|role|database|schema))\b/i;
-const SQL_READ = /^\s*(select|show|describe|desc|explain|with)\b/i;
-
-async function listSqlTables(req, res) {
-  const columns = await queryAll(
-    `SELECT TABLE_NAME AS table_name, COLUMN_NAME AS name, COLUMN_TYPE AS type, COLUMN_KEY AS col_key
-     FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
-     ORDER BY TABLE_NAME, ORDINAL_POSITION`
-  );
-  const byTable = new Map();
-  for (const c of columns) {
-    if (!byTable.has(c.table_name)) byTable.set(c.table_name, []);
-    byTable.get(c.table_name).push({ name: c.name, type: c.type, pk: c.col_key === 'PRI' });
-  }
-  const tables = [];
-  for (const [name, cols] of byTable) {
-    const row = await queryOne(`SELECT COUNT(*) AS n FROM \`${name.replace(/`/g, '')}\``);
-    tables.push({ name, columns: cols, row_count: Number(row.n) });
-  }
-  res.json({ tables });
-}
-
-async function runSql(req, res) {
-  const sql = String(req.body?.sql || '').trim().replace(/;\s*$/, '');
-  if (!sql) return res.status(400).json({ error: 'Enter a SQL statement.' });
-  if (SQL_BLOCKED_ANYWHERE.test(sql) || SQL_BLOCKED_START.test(sql)) {
-    return res.status(400).json({
-      error: 'File access, user/permission changes, SET, USE, LOCK, procedures and database-level statements are not allowed here.',
-    });
-  }
-
-  const isRead = SQL_READ.test(sql);
-  if (!isRead) {
-    // Keeps the audit trail tamper-proof from this editor.
-    if (/\baudit_logs\b/i.test(sql)) {
-      return res.status(400).json({ error: 'The audit_logs table is read-only in the SQL editor.' });
-    }
-    if (req.body?.confirm_write !== true) {
-      return res.status(409).json({ needs_confirm: true, error: 'This statement changes data. Confirm to run it.' });
-    }
-  }
-
-  const conn = await getPool().getConnection();
-  try {
-    if (isRead) {
-      // Second guard: a read-only transaction makes the server refuse any data change.
-      await conn.query('START TRANSACTION READ ONLY');
-      const [rows, fields] = await conn.query({ sql, timeout: SQL_TIMEOUT_MS });
-      await conn.query('ROLLBACK');
-      const list = Array.isArray(rows) ? rows : [];
-      return res.json({
-        type: 'rows',
-        columns: (fields || []).map((f) => f.name),
-        // shortcut: the full result is fetched before trimming; add LIMIT in SQL for huge tables.
-        rows: list.slice(0, SQL_MAX_ROWS),
-        truncated: list.length > SQL_MAX_ROWS,
-      });
-    }
-
-    const [result] = await conn.query({ sql, timeout: SQL_TIMEOUT_MS });
-    const changes = Number(result?.affectedRows ?? 0);
-    await logAudit({
-      actorUserId: req.user.id,
-      actorUsername: req.user.username,
-      actorRole: req.user.role,
-      action: 'SQL_EXECUTED',
-      targetType: 'database',
-      details: { sql: sql.slice(0, 2000), changes },
-      ipAddress: getRequestIp(req),
-    });
-    return res.json({ type: 'write', changes, last_insert_id: Number(result?.insertId ?? 0) });
-  } catch (err) {
-    await conn.query('ROLLBACK').catch(() => {});
-    return res.status(400).json({ error: err.sqlMessage || err.message });
-  } finally {
-    conn.release();
-  }
-}
-
 module.exports = {
-  listSqlTables,
-  runSql,
   getAdminDashboardStats,
   listUsers,
   createUser,
