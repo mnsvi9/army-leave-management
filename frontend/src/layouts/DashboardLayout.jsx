@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   X,
+  Database,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { formatRole, getInitials } from '../utils/formatters';
@@ -27,6 +28,7 @@ function getNavItems(role) {
       { to: '/admin/users', label: 'User Management', icon: Users },
       { to: '/admin/leave-config', label: 'Leave Categories & Balances', icon: Settings2 },
       { to: '/admin/workflows', label: 'Approval Workflows', icon: GitBranch },
+      { to: '/admin/sql', label: 'SQL Editor', icon: Database },
       { to: '/reports', label: 'Reports & Exports', icon: BarChart3 },
       { to: '/profile', label: 'My Profile', icon: UserCircle },
     ];
