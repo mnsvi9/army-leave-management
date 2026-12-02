@@ -1,71 +1,120 @@
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+const mysql = require('mysql2/promise');
 
 const BACKEND_ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_DB_PATH = path.resolve(BACKEND_ROOT, '..', 'database', 'leave_management.sqlite');
 const SCHEMA_PATH = path.resolve(BACKEND_ROOT, '..', 'database', 'schema.sql');
 
-let dbInstance = null;
+let poolInstance = null;
 
-function resolveDbPath() {
-  const configured = process.env.DB_PATH;
-  if (!configured) {
-    return DEFAULT_DB_PATH;
-  }
-  return path.isAbsolute(configured)
-    ? configured
-    : path.resolve(BACKEND_ROOT, configured);
+function getDbConfig() {
+  return {
+    host: process.env.DB_HOST || '127.0.0.1',
+    port: Number(process.env.DB_PORT) || 3306,
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD !== undefined ? process.env.DB_PASSWORD : '',
+    database: process.env.DB_NAME || 'army_leave_management',
+  };
 }
 
-function getDb() {
-  if (dbInstance) {
-    return dbInstance;
+function getPool() {
+  if (poolInstance) {
+    return poolInstance;
   }
 
-  const dbPath = resolveDbPath();
-  const dbDir = path.dirname(dbPath);
-  if (!fs.existsSync(dbDir)) {
-    fs.mkdirSync(dbDir, { recursive: true });
-  }
+  const cfg = getDbConfig();
+  poolInstance = mysql.createPool({
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    database: cfg.database,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    multipleStatements: false,
+    charset: 'utf8mb4',
+  });
 
-  dbInstance = new Database(dbPath);
-  dbInstance.pragma('journal_mode = WAL');
-  dbInstance.pragma('foreign_keys = ON');
-  dbInstance.pragma('busy_timeout = 5000');
-
-  return dbInstance;
+  return poolInstance;
 }
 
-function initializeDatabase() {
-  const db = getDb();
-  const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
-  db.exec(schemaSql);
+async function queryAll(sql, params = [], conn = null) {
+  const runner = conn || getPool();
+  const [rows] = await runner.query(sql, params);
+  return rows;
+}
 
-  // Migration: add permanent_address column if it does not yet exist (SQLite does not
-  // support IF NOT EXISTS on ALTER TABLE, so we swallow the duplicate-column error).
+async function queryOne(sql, params = [], conn = null) {
+  const rows = await queryAll(sql, params, conn);
+  return rows[0] || null;
+}
+
+async function execute(sql, params = [], conn = null) {
+  const runner = conn || getPool();
+  const [result] = await runner.query(sql, params);
+  return result;
+}
+
+async function withTransaction(fn) {
+  const conn = await getPool().getConnection();
   try {
-    db.exec(`ALTER TABLE personnel ADD COLUMN permanent_address TEXT`);
-  } catch (_) {
-    // Column already exists – nothing to do.
+    await conn.beginTransaction();
+    const res = await fn(conn);
+    await conn.commit();
+    return res;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
   }
+}
 
-  // Migration: ensure Annual Leave category and balances default to 30 days
+async function initializeDatabase() {
+  const cfg = getDbConfig();
+
+  // Ensure target database exists before opening the pool
+  const setupConn = await mysql.createConnection({
+    host: cfg.host,
+    port: cfg.port,
+    user: cfg.user,
+    password: cfg.password,
+    multipleStatements: true,
+    charset: 'utf8mb4',
+  });
+
   try {
-    const al = db
-      .prepare(`SELECT id FROM leave_categories WHERE code = 'AL' AND (default_annual_limit != 30 OR max_consecutive_days != 30)`)
-      .get();
-    if (al) {
-      db.prepare(`UPDATE leave_categories SET default_annual_limit = 30, max_consecutive_days = 30 WHERE id = ?`).run(al.id);
-      db.prepare(`UPDATE leave_balances SET entitled_days = 30 WHERE category_id = ? AND entitled_days > 30`).run(al.id);
+    await setupConn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${cfg.database.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+    await setupConn.changeUser({ database: cfg.database });
+
+    const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf8');
+    await setupConn.query(schemaSql);
+
+    // Safe migration: add permanent_address if missing on older tables
+    const colCheck = await setupConn.query(
+      `SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'personnel' AND COLUMN_NAME = 'permanent_address'`,
+      [cfg.database]
+    );
+    if (colCheck[0][0].cnt === 0) {
+      await setupConn.query(`ALTER TABLE personnel ADD COLUMN permanent_address TEXT NULL AFTER contact_number`);
     }
-  } catch (_) {}
+  } finally {
+    await setupConn.end();
+  }
 
-  return db;
+  return getPool();
 }
 
 module.exports = {
-  getDb,
+  getDbConfig,
+  getPool,
+  queryAll,
+  queryOne,
+  execute,
+  withTransaction,
   initializeDatabase,
-  resolveDbPath,
 };

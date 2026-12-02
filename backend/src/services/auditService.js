@@ -1,7 +1,7 @@
-const { getDb } = require('../database/db');
+const { execute } = require('../database/db');
 const { nowIso } = require('../utils/dateUtils');
 
-function logAudit({
+async function logAudit({
   actorUserId = null,
   actorUsername = 'system',
   actorRole = 'system',
@@ -11,7 +11,6 @@ function logAudit({
   details = null,
   ipAddress = null,
 }) {
-  const db = getDb();
   const serializedDetails =
     details === null || details === undefined
       ? null
@@ -19,21 +18,26 @@ function logAudit({
       ? details
       : JSON.stringify(details);
 
-  db.prepare(
-    `INSERT INTO audit_logs (
-      actor_user_id, actor_username, actor_role, action, target_type, target_id, details, ip_address, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    actorUserId,
-    actorUsername,
-    actorRole,
-    action,
-    targetType,
-    targetId !== null && targetId !== undefined ? String(targetId) : null,
-    serializedDetails,
-    ipAddress,
-    nowIso()
-  );
+  try {
+    await execute(
+      `INSERT INTO audit_logs (
+        actor_user_id, actor_username, actor_role, action, target_type, target_id, details, ip_address, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        actorUserId,
+        actorUsername,
+        actorRole,
+        action,
+        targetType,
+        targetId !== null && targetId !== undefined ? String(targetId) : null,
+        serializedDetails,
+        ipAddress,
+        nowIso(),
+      ]
+    );
+  } catch (err) {
+    console.error('Audit log write failed:', err.message);
+  }
 }
 
 function getRequestIp(req) {

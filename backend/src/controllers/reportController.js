@@ -1,4 +1,4 @@
-const { getDb } = require('../database/db');
+const { queryAll } = require('../database/db');
 const { toCsv } = require('../utils/csvExport');
 
 function buildApplicationFilters(req) {
@@ -40,7 +40,6 @@ function buildApplicationFilters(req) {
     params.push(q, q, q, q);
   }
 
-  // Scope Approving Officer reports strictly to applications assigned/decided by them
   if (req.user.role === 'approving_officer') {
     conditions.push(
       `EXISTS (SELECT 1 FROM application_officer_assignments aoa WHERE aoa.application_id = la.id AND aoa.officer_user_id = ? AND aoa.forwarded_status = 'Forwarded')`
@@ -51,27 +50,24 @@ function buildApplicationFilters(req) {
   return { whereClause: `WHERE ${conditions.join(' AND ')}`, params };
 }
 
-function getReports(req, res) {
-  const db = getDb();
+async function getReports(req, res) {
   const reportType = req.query.report_type || 'applications';
   const { whereClause, params } = buildApplicationFilters(req);
 
-  const applications = db
-    .prepare(
-      `SELECT la.id, la.application_id, la.start_date, la.end_date, la.total_days, la.status,
-              la.reason, la.submitted_at, la.completed_at, la.created_at,
-              p.id AS personnel_record_id, p.personnel_id AS applicant_personnel_id,
-              p.full_name AS applicant_name, p.designation AS applicant_designation, p.unit AS applicant_unit,
-              lc.id AS category_id, lc.code AS category_code, lc.name AS category_name
-       FROM leave_applications la
-       JOIN personnel p ON p.id = la.personnel_id
-       JOIN leave_categories lc ON lc.id = la.category_id
-       ${whereClause}
-       ORDER BY la.created_at DESC, la.id DESC`
-    )
-    .all(...params);
+  const applications = await queryAll(
+    `SELECT la.id, la.application_id, la.start_date, la.end_date, la.total_days, la.status,
+            la.reason, la.submitted_at, la.completed_at, la.created_at,
+            p.id AS personnel_record_id, p.personnel_id AS applicant_personnel_id,
+            p.full_name AS applicant_name, p.designation AS applicant_designation, p.unit AS applicant_unit,
+            lc.id AS category_id, lc.code AS category_code, lc.name AS category_name
+     FROM leave_applications la
+     JOIN personnel p ON p.id = la.personnel_id
+     JOIN leave_categories lc ON lc.id = la.category_id
+     ${whereClause}
+     ORDER BY la.created_at DESC, la.id DESC`,
+    params
+  );
 
-  // Monthly summary derived directly from filtered DB rows
   const monthlyMap = new Map();
   for (const app of applications) {
     const monthKey = (app.submitted_at || app.start_date || app.created_at).slice(0, 7);
@@ -90,13 +86,12 @@ function getReports(req, res) {
     entry.total_days += Number(app.total_days) || 0;
     if (app.status === 'Approved') entry.approved += 1;
     else if (app.status === 'Rejected') entry.rejected += 1;
-    else if (['Submitted', 'Under Verification', 'Forwarded for Approval', 'Correction Required'].includes(app.status)) {
+    else if (['Submitted', 'Under Verification', 'Forwarded for Approval'].includes(app.status)) {
       entry.pending += 1;
     }
   }
   const monthlySummary = Array.from(monthlyMap.values()).sort((a, b) => b.month.localeCompare(a.month));
 
-  // Officer-wise decision records
   const officerConditions = [];
   const officerParams = [];
   if (req.user.role === 'approving_officer') {
@@ -107,41 +102,38 @@ function getReports(req, res) {
     officerParams.push(Number(req.query.officer_user_id));
   }
   if (req.query.start_date) {
-    officerConditions.push(`substr(od.decided_at, 1, 10) >= ?`);
+    officerConditions.push(`SUBSTRING(od.decided_at, 1, 10) >= ?`);
     officerParams.push(req.query.start_date);
   }
   if (req.query.end_date) {
-    officerConditions.push(`substr(od.decided_at, 1, 10) <= ?`);
+    officerConditions.push(`SUBSTRING(od.decided_at, 1, 10) <= ?`);
     officerParams.push(req.query.end_date);
   }
   const officerWhere = officerConditions.length > 0 ? `WHERE ${officerConditions.join(' AND ')}` : '';
 
-  const officerDecisions = db
-    .prepare(
-      `SELECT od.*, la.application_id AS application_code, la.start_date, la.end_date, la.total_days,
-              p.personnel_id AS applicant_personnel_id, p.full_name AS applicant_name,
-              lc.name AS category_name
-       FROM officer_decisions od
-       JOIN leave_applications la ON la.id = od.application_id
-       JOIN personnel p ON p.id = la.personnel_id
-       JOIN leave_categories lc ON lc.id = la.category_id
-       ${officerWhere}
-       ORDER BY od.decided_at DESC, od.id DESC`
-    )
-    .all(...officerParams);
+  const officerDecisions = await queryAll(
+    `SELECT od.*, la.application_id AS application_code, la.start_date, la.end_date, la.total_days,
+            p.personnel_id AS applicant_personnel_id, p.full_name AS applicant_name,
+            lc.name AS category_name
+     FROM officer_decisions od
+     JOIN leave_applications la ON la.id = od.application_id
+     JOIN personnel p ON p.id = la.personnel_id
+     JOIN leave_categories lc ON lc.id = la.category_id
+     ${officerWhere}
+     ORDER BY od.decided_at DESC, od.id DESC`,
+    officerParams
+  );
 
-  const categories = db.prepare(`SELECT id, code, name FROM leave_categories ORDER BY name ASC`).all();
-  const personnelList = db.prepare(`SELECT id, personnel_id, full_name, unit FROM personnel ORDER BY full_name ASC`).all();
-  const officers = db
-    .prepare(
-      `SELECT u.id, p.full_name, p.designation FROM users u JOIN personnel p ON p.user_id = u.id
-       WHERE u.role = 'approving_officer' ORDER BY p.full_name ASC`
-    )
-    .all();
+  const categories = await queryAll(`SELECT id, code, name FROM leave_categories ORDER BY name ASC`);
+  const personnelList = await queryAll(`SELECT id, personnel_id, full_name, unit FROM personnel ORDER BY full_name ASC`);
+  const officers = await queryAll(
+    `SELECT u.id, p.full_name, p.designation FROM users u JOIN personnel p ON p.user_id = u.id
+     WHERE u.role = 'approving_officer' ORDER BY p.full_name ASC`
+  );
 
   if (req.query.format === 'csv') {
     let csv = '';
-    let filename = `leave-report-${reportType}.csv`;
+    const filename = `leave-report-${reportType}.csv`;
     if (reportType === 'monthly') {
       csv = toCsv(
         [

@@ -1,7 +1,7 @@
 require('dotenv').config();
 const os = require('os');
 const app = require('./app');
-const { resolveDbPath } = require('./database/db');
+const { getDbConfig } = require('./database/db');
 const { seedIfEmpty } = require('./database/seed');
 
 const PORT = Number(process.env.PORT) || 5050;
@@ -20,34 +20,45 @@ function getLanIpv4Addresses() {
   return addresses;
 }
 
-const seedOutcome = seedIfEmpty(false);
-console.log(`Central SQLite database: ${resolveDbPath()}`);
-console.log(
-  seedOutcome.seeded
-    ? 'Initialized database with fictional development seed data.'
-    : `Database ready (${seedOutcome.reason}).`
-);
-
-const server = app.listen(PORT, HOST, () => {
-  console.log(`\nArmy Leave Management server listening on http://${HOST}:${PORT}`);
-  console.log(`  - This computer: http://localhost:${PORT}`);
-  const lanAddrs = getLanIpv4Addresses();
-  if (lanAddrs.length > 0) {
-    console.log('Open from any device on the same LAN:');
-    for (const item of lanAddrs) {
-      console.log(`  - [${item.name}] http://${item.address}:${PORT}`);
-    }
-  }
-});
-
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(
-      `\nPort ${PORT} is already in use by another program.` +
-        `\nSet a different PORT in backend/.env (e.g. PORT=5051) and restart.` +
-        `\n(On macOS, port 5000 is taken by AirPlay Receiver.)`
+async function startServer() {
+  try {
+    const seedOutcome = await seedIfEmpty(false);
+    const dbCfg = getDbConfig();
+    console.log(`Central MySQL database: ${dbCfg.user}@${dbCfg.host}:${dbCfg.port}/${dbCfg.database}`);
+    console.log(
+      seedOutcome.seeded
+        ? 'Initialized MySQL database with seed data.'
+        : `Database ready (${seedOutcome.reason}).`
     );
+
+    const server = app.listen(PORT, HOST, () => {
+      console.log(`\nArmy Leave Management server listening on http://${HOST}:${PORT}`);
+      console.log(`  - This computer: http://localhost:${PORT}`);
+      const lanAddrs = getLanIpv4Addresses();
+      if (lanAddrs.length > 0) {
+        console.log('Open from any device on the same LAN:');
+        for (const item of lanAddrs) {
+          console.log(`  - [${item.name}] http://${item.address}:${PORT}`);
+        }
+      }
+    });
+
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(
+          `\nPort ${PORT} is already in use by another program.` +
+            `\nSet a different PORT in backend/.env (e.g. PORT=5051) and restart.`
+        );
+        process.exit(1);
+      }
+      throw err;
+    });
+  } catch (err) {
+    console.error('\nFailed to connect or initialize MySQL database.');
+    console.error('Make sure XAMPP MySQL is running and credentials in backend/.env are correct.');
+    console.error(err);
     process.exit(1);
   }
-  throw err;
-});
+}
+
+startServer();

@@ -1,4 +1,4 @@
-const { getDb } = require('../database/db');
+const { queryOne, execute } = require('../database/db');
 const { verifyPassword, hashPassword } = require('../utils/password');
 const { signAuthToken } = require('../middleware/auth');
 const { logAudit, getRequestIp } = require('../services/auditService');
@@ -11,30 +11,30 @@ async function login(req, res) {
       return res.status(400).json({ error: 'Username and password are required.' });
     }
 
-    const db = getDb();
-    const user = db
-      .prepare(
-        `SELECT
-          u.id,
-          u.username,
-          u.password_hash,
-          u.role,
-          u.is_active,
-          p.id AS personnel_record_id,
-          p.personnel_id,
-          p.full_name,
-          p.designation,
-          p.unit,
-          p.contact_number
-        FROM users u
-        LEFT JOIN personnel p ON p.user_id = u.id
-        WHERE LOWER(u.username) = LOWER(?)`
-      )
-      .get(String(username).trim());
+    const cleanUsername = String(username).trim();
+    const user = await queryOne(
+      `SELECT
+        u.id,
+        u.username,
+        u.password_hash,
+        u.role,
+        u.is_active,
+        p.id AS personnel_record_id,
+        p.personnel_id,
+        p.full_name,
+        p.designation,
+        p.unit,
+        p.contact_number,
+        p.permanent_address
+      FROM users u
+      LEFT JOIN personnel p ON p.user_id = u.id
+      WHERE LOWER(u.username) = LOWER(?)`,
+      [cleanUsername]
+    );
 
     if (!user) {
-      logAudit({
-        actorUsername: String(username).trim(),
+      await logAudit({
+        actorUsername: cleanUsername,
         actorRole: 'anonymous',
         action: 'LOGIN_FAILED',
         targetType: 'auth',
@@ -45,7 +45,7 @@ async function login(req, res) {
     }
 
     if (user.is_active !== 1) {
-      logAudit({
+      await logAudit({
         actorUserId: user.id,
         actorUsername: user.username,
         actorRole: user.role,
@@ -61,7 +61,7 @@ async function login(req, res) {
 
     const valid = await verifyPassword(String(password), user.password_hash);
     if (!valid) {
-      logAudit({
+      await logAudit({
         actorUserId: user.id,
         actorUsername: user.username,
         actorRole: user.role,
@@ -74,10 +74,10 @@ async function login(req, res) {
     }
 
     const now = nowIso();
-    db.prepare(`UPDATE users SET last_login_at = ? WHERE id = ?`).run(now, user.id);
+    await execute(`UPDATE users SET last_login_at = ? WHERE id = ?`, [now, user.id]);
 
     const token = signAuthToken(user);
-    logAudit({
+    await logAudit({
       actorUserId: user.id,
       actorUsername: user.username,
       actorRole: user.role,
@@ -93,12 +93,13 @@ async function login(req, res) {
       user: safeUser,
     });
   } catch (err) {
+    console.error('Login error:', err);
     return res.status(500).json({ error: 'Authentication service error.' });
   }
 }
 
-function logout(req, res) {
-  logAudit({
+async function logout(req, res) {
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -127,21 +128,20 @@ async function changePassword(req, res) {
       return res.status(400).json({ error: 'New password must be at least 6 characters.' });
     }
 
-    const db = getDb();
-    const userRow = db.prepare(`SELECT id, password_hash FROM users WHERE id = ?`).get(req.user.id);
+    const userRow = await queryOne(`SELECT id, password_hash FROM users WHERE id = ?`, [req.user.id]);
     const valid = await verifyPassword(String(currentPassword), userRow.password_hash);
     if (!valid) {
       return res.status(400).json({ error: 'Current password is incorrect.' });
     }
 
     const newHash = await hashPassword(String(newPassword));
-    db.prepare(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`).run(
+    await execute(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, [
       newHash,
       nowIso(),
-      req.user.id
-    );
+      req.user.id,
+    ]);
 
-    logAudit({
+    await logAudit({
       actorUserId: req.user.id,
       actorUsername: req.user.username,
       actorRole: req.user.role,

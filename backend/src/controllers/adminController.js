@@ -1,4 +1,4 @@
-const { getDb } = require('../database/db');
+const { queryOne, queryAll, execute, withTransaction } = require('../database/db');
 const { hashPassword } = require('../utils/password');
 const { logAudit, getRequestIp } = require('../services/auditService');
 const { nowIso } = require('../utils/dateUtils');
@@ -8,92 +8,87 @@ const VALID_ROLES = ['personnel', 'approving_officer', 'administrator'];
 /**
  * Ensures an active approving officer is appended to the default active workflow if not already in it.
  */
-function ensureOfficerInDefaultWorkflow(db, officerUserId, designation) {
-  const defaultWf = db
-    .prepare(
-      `SELECT id FROM approval_workflows
-       WHERE is_active = 1
-       ORDER BY is_default DESC, id ASC
-       LIMIT 1`
-    )
-    .get();
+async function ensureOfficerInDefaultWorkflow(conn, officerUserId, designation) {
+  const defaultWf = await queryOne(
+    `SELECT id FROM approval_workflows
+     WHERE is_active = 1
+     ORDER BY is_default DESC, id ASC
+     LIMIT 1`,
+    [],
+    conn
+  );
   if (!defaultWf) return null;
 
-  const already = db
-    .prepare(`SELECT id FROM workflow_stages WHERE workflow_id = ? AND officer_user_id = ?`)
-    .get(defaultWf.id, officerUserId);
+  const already = await queryOne(
+    `SELECT id FROM workflow_stages WHERE workflow_id = ? AND officer_user_id = ?`,
+    [defaultWf.id, officerUserId],
+    conn
+  );
   if (already) return defaultWf.id;
 
-  const maxRow = db
-    .prepare(`SELECT COALESCE(MAX(stage_order), 0) AS max_order FROM workflow_stages WHERE workflow_id = ?`)
-    .get(defaultWf.id);
-  const nextOrder = (maxRow?.max_order || 0) + 1;
+  const maxRow = await queryOne(
+    `SELECT COALESCE(MAX(stage_order), 0) AS max_order FROM workflow_stages WHERE workflow_id = ?`,
+    [defaultWf.id],
+    conn
+  );
+  const nextOrder = (Number(maxRow?.max_order) || 0) + 1;
   const stageLabel = `Stage ${nextOrder}: ${designation}`;
 
-  db.prepare(
+  await execute(
     `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
-     VALUES (?, ?, ?, ?, 1, 0)`
-  ).run(defaultWf.id, nextOrder, stageLabel, officerUserId);
+     VALUES (?, ?, ?, ?, 1, 0)`,
+    [defaultWf.id, nextOrder, stageLabel, officerUserId],
+    conn
+  );
 
   return defaultWf.id;
 }
 
-function getAdminDashboardStats(req, res) {
-  const db = getDb();
-  const userCounts = db
-    .prepare(
-      `SELECT
-        COUNT(*) AS total_users,
-        SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_users,
-        SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END) AS inactive_users,
-        SUM(CASE WHEN role = 'personnel' THEN 1 ELSE 0 END) AS personnel_count,
-        SUM(CASE WHEN role = 'admin_staff' THEN 1 ELSE 0 END) AS staff_count,
-        SUM(CASE WHEN role = 'approving_officer' THEN 1 ELSE 0 END) AS officer_count,
-        SUM(CASE WHEN role = 'administrator' THEN 1 ELSE 0 END) AS admin_count
-      FROM users`
-    )
-    .get();
+async function getAdminDashboardStats(req, res) {
+  const userCounts = await queryOne(
+    `SELECT
+      COUNT(*) AS total_users,
+      CAST(COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS active_users,
+      CAST(COALESCE(SUM(CASE WHEN is_active = 0 THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS inactive_users,
+      CAST(COALESCE(SUM(CASE WHEN role = 'personnel' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS personnel_count,
+      CAST(COALESCE(SUM(CASE WHEN role = 'approving_officer' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS officer_count,
+      CAST(COALESCE(SUM(CASE WHEN role = 'administrator' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS admin_count
+    FROM users`
+  );
 
-  const leaveStats = db
-    .prepare(
-      `SELECT
-        COUNT(*) AS total_applications,
-        SUM(CASE WHEN status = 'Submitted' THEN 1 ELSE 0 END) AS submitted_count,
-        SUM(CASE WHEN status = 'Under Verification' THEN 1 ELSE 0 END) AS verification_count,
-        SUM(CASE WHEN status = 'Forwarded for Approval' THEN 1 ELSE 0 END) AS forwarded_count,
-        SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved_count,
-        SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) AS rejected_count,
-        SUM(CASE WHEN status = 'Correction Required' THEN 1 ELSE 0 END) AS correction_count,
-        SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_count
-      FROM leave_applications`
-    )
-    .get();
+  const leaveStats = await queryOne(
+    `SELECT
+      COUNT(*) AS total_applications,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Submitted' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS submitted_count,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Under Verification' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS verification_count,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Forwarded for Approval' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS forwarded_count,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS approved_count,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS rejected_count,
+      CAST(COALESCE(SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END), 0) AS UNSIGNED) AS cancelled_count
+    FROM leave_applications`
+  );
 
-  const recentAuditLogs = db
-    .prepare(
-      `SELECT * FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT 10`
-    )
-    .all();
+  const recentAuditLogs = await queryAll(
+    `SELECT * FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT 10`
+  );
 
-  const activeWorkflowsCount = db
-    .prepare(`SELECT COUNT(*) AS count FROM approval_workflows WHERE is_active = 1`)
-    .get().count;
-
-  const activeCategoriesCount = db
-    .prepare(`SELECT COUNT(*) AS count FROM leave_categories WHERE is_active = 1`)
-    .get().count;
+  const activeWorkflowsRow = await queryOne(
+    `SELECT COUNT(*) AS count FROM approval_workflows WHERE is_active = 1`
+  );
+  const activeCategoriesRow = await queryOne(
+    `SELECT COUNT(*) AS count FROM leave_categories WHERE is_active = 1`
+  );
 
   return res.json({
     users: userCounts,
     leaves: leaveStats,
-    activeWorkflowsCount,
-    activeCategoriesCount,
+    activeWorkflowsCount: Number(activeWorkflowsRow?.count || 0),
+    activeCategoriesCount: Number(activeCategoriesRow?.count || 0),
     recentAuditLogs,
   });
 }
 
-function listUsers(req, res) {
-  const db = getDb();
+async function listUsers(req, res) {
   const { search = '', role = '', status = '' } = req.query;
 
   const conditions = [];
@@ -120,29 +115,28 @@ function listUsers(req, res) {
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
-  const users = db
-    .prepare(
-      `SELECT
-        u.id,
-        u.username,
-        u.role,
-        u.is_active,
-        u.created_at,
-        u.updated_at,
-        u.last_login_at,
-        p.id AS personnel_record_id,
-        p.personnel_id,
-        p.full_name,
-        p.designation,
-        p.unit,
-        p.contact_number,
-        p.permanent_address
-      FROM users u
-      LEFT JOIN personnel p ON p.user_id = u.id
-      ${whereClause}
-      ORDER BY u.created_at DESC, u.id DESC`
-    )
-    .all(...params);
+  const users = await queryAll(
+    `SELECT
+      u.id,
+      u.username,
+      u.role,
+      u.is_active,
+      u.created_at,
+      u.updated_at,
+      u.last_login_at,
+      p.id AS personnel_record_id,
+      p.personnel_id,
+      p.full_name,
+      p.designation,
+      p.unit,
+      p.contact_number,
+      p.permanent_address
+    FROM users u
+    LEFT JOIN personnel p ON p.user_id = u.id
+    ${whereClause}
+    ORDER BY u.created_at DESC, u.id DESC`,
+    params
+  );
 
   return res.json({ users });
 }
@@ -173,9 +167,8 @@ async function createUser(req, res) {
       return res.status(400).json({ error: 'Invalid role selected. Only Soldiers and Approving Officers can be added.' });
     }
 
-    const db = getDb();
     if (role === 'administrator') {
-      const existingAdmin = db.prepare(`SELECT id FROM users WHERE role = 'administrator'`).get();
+      const existingAdmin = await queryOne(`SELECT id FROM users WHERE role = 'administrator'`);
       if (existingAdmin) {
         return res.status(400).json({ error: 'Only one Administrator account is permitted in the system.' });
       }
@@ -204,16 +197,18 @@ async function createUser(req, res) {
       });
     }
 
-    const existingUsername = db
-      .prepare(`SELECT id FROM users WHERE LOWER(username) = LOWER(?)`)
-      .get(cleanUsername);
+    const existingUsername = await queryOne(
+      `SELECT id FROM users WHERE LOWER(username) = LOWER(?)`,
+      [cleanUsername]
+    );
     if (existingUsername) {
       return res.status(409).json({ error: `Username "${cleanUsername}" is already registered.` });
     }
 
-    const existingPersonnelId = db
-      .prepare(`SELECT id FROM personnel WHERE LOWER(personnel_id) = LOWER(?)`)
-      .get(cleanPersonnelId);
+    const existingPersonnelId = await queryOne(
+      `SELECT id FROM personnel WHERE LOWER(personnel_id) = LOWER(?)`,
+      [cleanPersonnelId]
+    );
     if (existingPersonnelId) {
       return res.status(409).json({ error: `Personnel ID "${cleanPersonnelId}" is already assigned.` });
     }
@@ -222,42 +217,45 @@ async function createUser(req, res) {
     const now = nowIso();
     const currentYear = new Date().getUTCFullYear();
 
-    const createdUserId = db.transaction(() => {
-      const userResult = db
-        .prepare(
-          `INSERT INTO users (username, password_hash, role, is_active, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-        .run(cleanUsername, passwordHash, role, activeFlag, now, now);
+    const createdUserId = await withTransaction(async (conn) => {
+      const userResult = await execute(
+        `INSERT INTO users (username, password_hash, role, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [cleanUsername, passwordHash, role, activeFlag, now, now],
+        conn
+      );
 
-      const newUserId = userResult.lastInsertRowid;
+      const newUserId = userResult.insertId;
 
-      const persResult = db
-        .prepare(
-          `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .run(newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanUnit, cleanContact, cleanPermAddr, now, now);
+      const persResult = await execute(
+        `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanUnit, cleanContact, cleanPermAddr, now, now],
+        conn
+      );
 
-      // Initialize default leave balances for active categories
-      const categories = db.prepare(`SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`).all();
-      const insertBal = db.prepare(
-        `INSERT OR IGNORE INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days, updated_at)
-         VALUES (?, ?, ?, ?, 0, ?)`
+      const categories = await queryAll(
+        `SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`,
+        [],
+        conn
       );
       for (const cat of categories) {
-        insertBal.run(persResult.lastInsertRowid, cat.id, currentYear, cat.default_annual_limit, now);
+        await execute(
+          `INSERT IGNORE INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?)`,
+          [persResult.insertId, cat.id, currentYear, cat.default_annual_limit, now],
+          conn
+        );
       }
 
-      // Automatically add newly created active approving officer to the default approval workflow
       if (role === 'approving_officer' && activeFlag === 1) {
-        ensureOfficerInDefaultWorkflow(db, newUserId, cleanDesignation);
+        await ensureOfficerInDefaultWorkflow(conn, newUserId, cleanDesignation);
       }
 
       return newUserId;
-    })();
+    });
 
-    logAudit({
+    await logAudit({
       actorUserId: req.user.id,
       actorUsername: req.user.username,
       actorRole: req.user.role,
@@ -274,22 +272,22 @@ async function createUser(req, res) {
       ipAddress: getRequestIp(req),
     });
 
-    const created = db
-      .prepare(
-        `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at,
-                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
-         FROM users u LEFT JOIN personnel p ON p.user_id = u.id
-         WHERE u.id = ?`
-      )
-      .get(createdUserId);
+    const created = await queryOne(
+      `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at,
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
+       FROM users u LEFT JOIN personnel p ON p.user_id = u.id
+       WHERE u.id = ?`,
+      [createdUserId]
+    );
 
     return res.status(201).json({ user: created });
   } catch (err) {
+    console.error('createUser error:', err);
     return res.status(500).json({ error: 'Failed to register user.' });
   }
 }
 
-function updateUser(req, res) {
+async function updateUser(req, res) {
   try {
     const targetId = Number(req.params.id);
     const {
@@ -309,26 +307,25 @@ function updateUser(req, res) {
     }
 
     if (!VALID_ROLES.includes(role)) {
-      return res.status(400).json({ error: 'Invalid role selected. Only Soldiers and Approving Officers can be added.' });
+      return res.status(400).json({ error: 'Invalid role selected.' });
     }
 
-    const db = getDb();
     if (role === 'administrator') {
-      const otherAdmin = db
-        .prepare(`SELECT id FROM users WHERE role = 'administrator' AND id != ?`)
-        .get(targetId);
+      const otherAdmin = await queryOne(
+        `SELECT id FROM users WHERE role = 'administrator' AND id != ?`,
+        [targetId]
+      );
       if (otherAdmin) {
         return res.status(400).json({ error: 'Only one Administrator account is permitted in the system.' });
       }
     }
 
-    const existing = db
-      .prepare(
-        `SELECT u.*, p.id AS personnel_record_id
-         FROM users u LEFT JOIN personnel p ON p.user_id = u.id
-         WHERE u.id = ?`
-      )
-      .get(targetId);
+    const existing = await queryOne(
+      `SELECT u.*, p.id AS personnel_record_id
+       FROM users u LEFT JOIN personnel p ON p.user_id = u.id
+       WHERE u.id = ?`,
+      [targetId]
+    );
 
     if (!existing) {
       return res.status(404).json({ error: 'User not found.' });
@@ -345,55 +342,63 @@ function updateUser(req, res) {
       return res.status(400).json({ error: 'You cannot remove your own administrator role.' });
     }
 
-    const dupUser = db
-      .prepare(`SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?`)
-      .get(cleanUsername, targetId);
+    const dupUser = await queryOne(
+      `SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?`,
+      [cleanUsername, targetId]
+    );
     if (dupUser) {
       return res.status(409).json({ error: `Username "${cleanUsername}" is already used by another account.` });
     }
 
-    const dupPersonnel = db
-      .prepare(`SELECT id FROM personnel WHERE LOWER(personnel_id) = LOWER(?) AND user_id != ?`)
-      .get(cleanPersonnelId, targetId);
+    const dupPersonnel = await queryOne(
+      `SELECT id FROM personnel WHERE LOWER(personnel_id) = LOWER(?) AND user_id != ?`,
+      [cleanPersonnelId, targetId]
+    );
     if (dupPersonnel) {
       return res.status(409).json({ error: `Personnel ID "${cleanPersonnelId}" is already used by another account.` });
     }
 
     const now = nowIso();
-    db.transaction(() => {
-      db.prepare(
-        `UPDATE users SET username = ?, role = ?, is_active = ?, updated_at = ? WHERE id = ?`
-      ).run(cleanUsername, role, activeFlag, now, targetId);
+    await withTransaction(async (conn) => {
+      await execute(
+        `UPDATE users SET username = ?, role = ?, is_active = ?, updated_at = ? WHERE id = ?`,
+        [cleanUsername, role, activeFlag, now, targetId],
+        conn
+      );
 
       if (existing.personnel_record_id) {
-        db.prepare(
+        await execute(
           `UPDATE personnel
            SET personnel_id = ?, full_name = ?, designation = ?, unit = ?, contact_number = ?, permanent_address = ?, updated_at = ?
-           WHERE user_id = ?`
-        ).run(
-          cleanPersonnelId,
-          String(full_name).trim(),
-          String(designation).trim(),
-          String(unit).trim(),
-          contact_number ? String(contact_number).trim() : null,
-          permanent_address ? String(permanent_address).trim() : null,
-          now,
-          targetId
+           WHERE user_id = ?`,
+          [
+            cleanPersonnelId,
+            String(full_name).trim(),
+            String(designation).trim(),
+            String(unit).trim(),
+            contact_number ? String(contact_number).trim() : null,
+            permanent_address ? String(permanent_address).trim() : null,
+            now,
+            targetId,
+          ],
+          conn
         );
       } else {
-        db.prepare(
+        await execute(
           `INSERT INTO personnel (user_id, personnel_id, full_name, designation, unit, contact_number, permanent_address, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          targetId,
-          cleanPersonnelId,
-          String(full_name).trim(),
-          String(designation).trim(),
-          String(unit).trim(),
-          contact_number ? String(contact_number).trim() : null,
-          permanent_address ? String(permanent_address).trim() : null,
-          now,
-          now
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            targetId,
+            cleanPersonnelId,
+            String(full_name).trim(),
+            String(designation).trim(),
+            String(unit).trim(),
+            contact_number ? String(contact_number).trim() : null,
+            permanent_address ? String(permanent_address).trim() : null,
+            now,
+            now,
+          ],
+          conn
         );
       }
 
@@ -401,25 +406,31 @@ function updateUser(req, res) {
         const cleanDesig = String(designation).trim();
         const cleanName = String(full_name).trim();
         if (activeFlag === 1) {
-          ensureOfficerInDefaultWorkflow(db, targetId, cleanDesig);
+          await ensureOfficerInDefaultWorkflow(conn, targetId, cleanDesig);
         }
-        // Keep stage labels & pending/not-forwarded assignments in sync with edited officer details
-        const existingStages = db
-          .prepare(`SELECT id, stage_order FROM workflow_stages WHERE officer_user_id = ?`)
-          .all(targetId);
-        const updStage = db.prepare(`UPDATE workflow_stages SET stage_label = ? WHERE id = ?`);
+        const existingStages = await queryAll(
+          `SELECT id, stage_order FROM workflow_stages WHERE officer_user_id = ?`,
+          [targetId],
+          conn
+        );
         for (const st of existingStages) {
-          updStage.run(`Stage ${st.stage_order}: ${cleanDesig}`, st.id);
+          await execute(
+            `UPDATE workflow_stages SET stage_label = ? WHERE id = ?`,
+            [`Stage ${st.stage_order}: ${cleanDesig}`, st.id],
+            conn
+          );
         }
-        db.prepare(
+        await execute(
           `UPDATE application_officer_assignments
            SET officer_name = ?, officer_designation = ?
-           WHERE officer_user_id = ? AND decision_status IN ('Not Forwarded', 'Pending Review')`
-        ).run(cleanName, cleanDesig, targetId);
+           WHERE officer_user_id = ? AND decision_status IN ('Not Forwarded', 'Pending Review')`,
+          [cleanName, cleanDesig, targetId],
+          conn
+        );
       }
-    })();
+    });
 
-    logAudit({
+    await logAudit({
       actorUserId: req.user.id,
       actorUsername: req.user.username,
       actorRole: req.user.role,
@@ -430,22 +441,22 @@ function updateUser(req, res) {
       ipAddress: getRequestIp(req),
     });
 
-    const updated = db
-      .prepare(
-        `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at, u.last_login_at,
-                p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
-         FROM users u LEFT JOIN personnel p ON p.user_id = u.id
-         WHERE u.id = ?`
-      )
-      .get(targetId);
+    const updated = await queryOne(
+      `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at, u.last_login_at,
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address
+       FROM users u LEFT JOIN personnel p ON p.user_id = u.id
+       WHERE u.id = ?`,
+      [targetId]
+    );
 
     return res.json({ user: updated });
   } catch (err) {
+    console.error('updateUser error:', err);
     return res.status(500).json({ error: 'Failed to update user.' });
   }
 }
 
-function toggleUserStatus(req, res) {
+async function toggleUserStatus(req, res) {
   const targetId = Number(req.params.id);
   const { is_active } = req.body || {};
 
@@ -453,8 +464,7 @@ function toggleUserStatus(req, res) {
     return res.status(400).json({ error: 'You cannot deactivate your own active administrator account.' });
   }
 
-  const db = getDb();
-  const existing = db.prepare(`SELECT id, username, is_active FROM users WHERE id = ?`).get(targetId);
+  const existing = await queryOne(`SELECT id, username, is_active FROM users WHERE id = ?`, [targetId]);
   if (!existing) {
     return res.status(404).json({ error: 'User not found.' });
   }
@@ -468,13 +478,13 @@ function toggleUserStatus(req, res) {
       ? 1
       : 0;
 
-  db.prepare(`UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?`).run(
+  await execute(`UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?`, [
     nextStatus,
     nowIso(),
-    targetId
-  );
+    targetId,
+  ]);
 
-  logAudit({
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -503,20 +513,19 @@ async function resetUserPassword(req, res) {
       return res.status(400).json({ error: 'Password must be at least 6 characters.' });
     }
 
-    const db = getDb();
-    const existing = db.prepare(`SELECT id, username FROM users WHERE id = ?`).get(targetId);
+    const existing = await queryOne(`SELECT id, username FROM users WHERE id = ?`, [targetId]);
     if (!existing) {
       return res.status(404).json({ error: 'User not found.' });
     }
 
     const passwordHash = await hashPassword(String(new_password));
-    db.prepare(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`).run(
+    await execute(`UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`, [
       passwordHash,
       nowIso(),
-      targetId
-    );
+      targetId,
+    ]);
 
-    logAudit({
+    await logAudit({
       actorUserId: req.user.id,
       actorUsername: req.user.username,
       actorRole: req.user.role,
@@ -533,31 +542,25 @@ async function resetUserPassword(req, res) {
   }
 }
 
-function getApprovingOfficers(req, res) {
-  const db = getDb();
-  const officers = db
-    .prepare(
-      `SELECT u.id, u.username, u.is_active, p.personnel_id, p.full_name, p.designation, p.unit
-       FROM users u
-       JOIN personnel p ON p.user_id = u.id
-       WHERE u.role = 'approving_officer' AND u.is_active = 1
-       ORDER BY p.full_name ASC`
-    )
-    .all();
+async function getApprovingOfficers(req, res) {
+  const officers = await queryAll(
+    `SELECT u.id, u.username, u.is_active, p.personnel_id, p.full_name, p.designation, p.unit
+     FROM users u
+     JOIN personnel p ON p.user_id = u.id
+     WHERE u.role = 'approving_officer' AND u.is_active = 1
+     ORDER BY p.full_name ASC`
+  );
 
   return res.json({ officers });
 }
 
 // Leave Categories
-function listCategories(req, res) {
-  const db = getDb();
-  const categories = db
-    .prepare(`SELECT * FROM leave_categories ORDER BY name ASC`)
-    .all();
+async function listCategories(req, res) {
+  const categories = await queryAll(`SELECT * FROM leave_categories ORDER BY name ASC`);
   return res.json({ categories });
 }
 
-function createCategory(req, res) {
+async function createCategory(req, res) {
   const {
     code,
     name,
@@ -572,24 +575,22 @@ function createCategory(req, res) {
     return res.status(400).json({ error: 'Category code and name are required.' });
   }
 
-  const db = getDb();
   const cleanCode = String(code).trim().toUpperCase();
   const cleanName = String(name).trim();
 
-  const dup = db
-    .prepare(`SELECT id FROM leave_categories WHERE LOWER(code) = LOWER(?) OR LOWER(name) = LOWER(?)`)
-    .get(cleanCode, cleanName);
+  const dup = await queryOne(
+    `SELECT id FROM leave_categories WHERE LOWER(code) = LOWER(?) OR LOWER(name) = LOWER(?)`,
+    [cleanCode, cleanName]
+  );
   if (dup) {
     return res.status(409).json({ error: 'A leave category with that code or name already exists.' });
   }
 
   const now = nowIso();
-  const resInsert = db
-    .prepare(
-      `INSERT INTO leave_categories (code, name, description, default_annual_limit, max_consecutive_days, requires_document_note, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
+  const resInsert = await execute(
+    `INSERT INTO leave_categories (code, name, description, default_annual_limit, max_consecutive_days, requires_document_note, is_active, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
       cleanCode,
       cleanName,
       String(description).trim(),
@@ -598,25 +599,26 @@ function createCategory(req, res) {
       requires_document_note ? 1 : 0,
       is_active === 0 || is_active === false ? 0 : 1,
       now,
-      now
-    );
+      now,
+    ]
+  );
 
-  logAudit({
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
     action: 'LEAVE_CATEGORY_CREATED',
     targetType: 'leave_category',
-    targetId: resInsert.lastInsertRowid,
+    targetId: resInsert.insertId,
     details: { code: cleanCode, name: cleanName, default_annual_limit },
     ipAddress: getRequestIp(req),
   });
 
-  const category = db.prepare(`SELECT * FROM leave_categories WHERE id = ?`).get(resInsert.lastInsertRowid);
+  const category = await queryOne(`SELECT * FROM leave_categories WHERE id = ?`, [resInsert.insertId]);
   return res.status(201).json({ category });
 }
 
-function updateCategory(req, res) {
+async function updateCategory(req, res) {
   const id = Number(req.params.id);
   const {
     code,
@@ -632,17 +634,17 @@ function updateCategory(req, res) {
     return res.status(400).json({ error: 'Category code and name are required.' });
   }
 
-  const db = getDb();
-  const existing = db.prepare(`SELECT * FROM leave_categories WHERE id = ?`).get(id);
+  const existing = await queryOne(`SELECT * FROM leave_categories WHERE id = ?`, [id]);
   if (!existing) {
     return res.status(404).json({ error: 'Leave category not found.' });
   }
 
   const cleanCode = String(code).trim().toUpperCase();
   const cleanName = String(name).trim();
-  const dup = db
-    .prepare(`SELECT id FROM leave_categories WHERE (LOWER(code) = LOWER(?) OR LOWER(name) = LOWER(?)) AND id != ?`)
-    .get(cleanCode, cleanName, id);
+  const dup = await queryOne(
+    `SELECT id FROM leave_categories WHERE (LOWER(code) = LOWER(?) OR LOWER(name) = LOWER(?)) AND id != ?`,
+    [cleanCode, cleanName, id]
+  );
   if (dup) {
     return res.status(409).json({ error: 'Another category already uses that code or name.' });
   }
@@ -651,32 +653,35 @@ function updateCategory(req, res) {
   const now = nowIso();
   const currentYear = new Date().getUTCFullYear();
 
-  db.transaction(() => {
-    db.prepare(
+  await withTransaction(async (conn) => {
+    await execute(
       `UPDATE leave_categories
        SET code = ?, name = ?, description = ?, default_annual_limit = ?, max_consecutive_days = ?, requires_document_note = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`
-    ).run(
-      cleanCode,
-      cleanName,
-      String(description).trim(),
-      newLimit,
-      Number(max_consecutive_days) || 0,
-      requires_document_note ? 1 : 0,
-      is_active === 0 || is_active === false ? 0 : 1,
-      now,
-      id
+       WHERE id = ?`,
+      [
+        cleanCode,
+        cleanName,
+        String(description).trim(),
+        newLimit,
+        Number(max_consecutive_days) || 0,
+        requires_document_note ? 1 : 0,
+        is_active === 0 || is_active === false ? 0 : 1,
+        now,
+        id,
+      ],
+      conn
     );
 
-    // Sync total acceptable leaves for this category across all personnel for the current year
-    db.prepare(
+    await execute(
       `UPDATE leave_balances
        SET entitled_days = ?, updated_at = ?
-       WHERE category_id = ? AND year = ?`
-    ).run(newLimit, now, id, currentYear);
-  })();
+       WHERE category_id = ? AND year = ?`,
+      [newLimit, now, id, currentYear],
+      conn
+    );
+  });
 
-  logAudit({
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -687,13 +692,12 @@ function updateCategory(req, res) {
     ipAddress: getRequestIp(req),
   });
 
-  const category = db.prepare(`SELECT * FROM leave_categories WHERE id = ?`).get(id);
+  const category = await queryOne(`SELECT * FROM leave_categories WHERE id = ?`, [id]);
   return res.json({ category });
 }
 
 // Leave Balances
-function listBalances(req, res) {
-  const db = getDb();
+async function listBalances(req, res) {
   const year = Number(req.query.year) || new Date().getUTCFullYear();
   const personnelIdFilter = req.query.personnel_id ? Number(req.query.personnel_id) : null;
 
@@ -704,30 +708,29 @@ function listBalances(req, res) {
     params.push(personnelIdFilter);
   }
 
-  const balances = db
-    .prepare(
-      `SELECT
-        lb.id,
-        lb.personnel_id,
-        lb.category_id,
-        lb.year,
-        lb.entitled_days,
-        lb.used_days,
-        (lb.entitled_days - lb.used_days) AS remaining_days,
-        lb.updated_at,
-        p.personnel_id AS personnel_code,
-        p.full_name,
-        p.designation,
-        p.unit,
-        lc.code AS category_code,
-        lc.name AS category_name
-      FROM leave_balances lb
-      JOIN personnel p ON p.id = lb.personnel_id
-      JOIN leave_categories lc ON lc.id = lb.category_id
-      WHERE lb.year = ? ${whereExtra}
-      ORDER BY p.full_name ASC, lc.name ASC`
-    )
-    .all(...params);
+  const balances = await queryAll(
+    `SELECT
+      lb.id,
+      lb.personnel_id,
+      lb.category_id,
+      lb.year,
+      lb.entitled_days,
+      lb.used_days,
+      (lb.entitled_days - lb.used_days) AS remaining_days,
+      lb.updated_at,
+      p.personnel_id AS personnel_code,
+      p.full_name,
+      p.designation,
+      p.unit,
+      lc.code AS category_code,
+      lc.name AS category_name
+    FROM leave_balances lb
+    JOIN personnel p ON p.id = lb.personnel_id
+    JOIN leave_categories lc ON lc.id = lb.category_id
+    WHERE lb.year = ? ${whereExtra}
+    ORDER BY p.full_name ASC, lc.name ASC`,
+    params
+  );
 
   return res.json({ year, balances });
 }
@@ -738,29 +741,29 @@ function upsertBalance(req, res) {
   });
 }
 
-function bulkAllocateYear(req, res) {
+async function bulkAllocateYear(req, res) {
   const year = Number(req.body?.year) || new Date().getUTCFullYear();
-  const db = getDb();
   const now = nowIso();
 
-  const personnelList = db.prepare(`SELECT id FROM personnel`).all();
-  const categories = db.prepare(`SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`).all();
+  const personnelList = await queryAll(`SELECT id FROM personnel`);
+  const categories = await queryAll(`SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`);
 
   let createdCount = 0;
-  db.transaction(() => {
-    const stmt = db.prepare(
-      `INSERT OR IGNORE INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days, updated_at)
-       VALUES (?, ?, ?, ?, 0, ?)`
-    );
+  await withTransaction(async (conn) => {
     for (const p of personnelList) {
       for (const c of categories) {
-        const info = stmt.run(p.id, c.id, year, c.default_annual_limit, now);
-        createdCount += info.changes;
+        const resIns = await execute(
+          `INSERT IGNORE INTO leave_balances (personnel_id, category_id, year, entitled_days, used_days, updated_at)
+           VALUES (?, ?, ?, ?, 0, ?)`,
+          [p.id, c.id, year, c.default_annual_limit, now],
+          conn
+        );
+        createdCount += resIns.affectedRows || 0;
       }
     }
-  })();
+  });
 
-  logAudit({
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -775,35 +778,32 @@ function bulkAllocateYear(req, res) {
 }
 
 // Approval Workflows
-function listWorkflows(req, res) {
-  const db = getDb();
-  const workflows = db
-    .prepare(
-      `SELECT aw.*, lc.name AS category_name, lc.code AS category_code
-       FROM approval_workflows aw
-       LEFT JOIN leave_categories lc ON lc.id = aw.category_id
-       ORDER BY aw.is_default DESC, aw.name ASC`
-    )
-    .all();
-
-  const stagesStmt = db.prepare(
-    `SELECT ws.*, p.full_name AS officer_name, p.designation AS officer_designation, p.unit AS officer_unit, u.username AS officer_username
-     FROM workflow_stages ws
-     JOIN users u ON u.id = ws.officer_user_id
-     LEFT JOIN personnel p ON p.user_id = u.id
-     WHERE ws.workflow_id = ?
-     ORDER BY ws.stage_order ASC`
+async function listWorkflows(req, res) {
+  const workflows = await queryAll(
+    `SELECT aw.*, lc.name AS category_name, lc.code AS category_code
+     FROM approval_workflows aw
+     LEFT JOIN leave_categories lc ON lc.id = aw.category_id
+     ORDER BY aw.is_default DESC, aw.name ASC`
   );
 
-  const enriched = workflows.map((wf) => ({
-    ...wf,
-    stages: stagesStmt.all(wf.id),
-  }));
+  const enriched = [];
+  for (const wf of workflows) {
+    const stages = await queryAll(
+      `SELECT ws.*, p.full_name AS officer_name, p.designation AS officer_designation, p.unit AS officer_unit, u.username AS officer_username
+       FROM workflow_stages ws
+       JOIN users u ON u.id = ws.officer_user_id
+       LEFT JOIN personnel p ON p.user_id = u.id
+       WHERE ws.workflow_id = ?
+       ORDER BY ws.stage_order ASC`,
+      [wf.id]
+    );
+    enriched.push({ ...wf, stages });
+  }
 
   return res.json({ workflows: enriched });
 }
 
-function createWorkflow(req, res) {
+async function createWorkflow(req, res) {
   const {
     name,
     description = '',
@@ -819,33 +819,33 @@ function createWorkflow(req, res) {
     return res.status(400).json({ error: 'Workflow name and at least one officer stage are required.' });
   }
 
-  const db = getDb();
-  const dup = db.prepare(`SELECT id FROM approval_workflows WHERE LOWER(name) = LOWER(?)`).get(String(name).trim());
+  const dup = await queryOne(
+    `SELECT id FROM approval_workflows WHERE LOWER(name) = LOWER(?)`,
+    [String(name).trim()]
+  );
   if (dup) {
     return res.status(409).json({ error: 'A workflow with that name already exists.' });
   }
 
   for (let i = 0; i < stages.length; i += 1) {
-    const off = db
-      .prepare(`SELECT id, role, is_active FROM users WHERE id = ?`)
-      .get(Number(stages[i].officer_user_id));
+    const off = await queryOne(`SELECT id, role, is_active FROM users WHERE id = ?`, [
+      Number(stages[i].officer_user_id),
+    ]);
     if (!off || off.role !== 'approving_officer' || off.is_active !== 1) {
       return res.status(400).json({ error: `Stage ${i + 1} must reference an active approving officer.` });
     }
   }
 
   const now = nowIso();
-  const workflowId = db.transaction(() => {
+  const workflowId = await withTransaction(async (conn) => {
     if (is_default) {
-      db.prepare(`UPDATE approval_workflows SET is_default = 0`).run();
+      await execute(`UPDATE approval_workflows SET is_default = 0`, [], conn);
     }
 
-    const wfRes = db
-      .prepare(
-        `INSERT INTO approval_workflows (name, description, category_id, completion_rule, terminate_on_rejection, is_default, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    const wfRes = await execute(
+      `INSERT INTO approval_workflows (name, description, category_id, completion_rule, terminate_on_rejection, is_default, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         String(name).trim(),
         String(description).trim(),
         category_id ? Number(category_id) : null,
@@ -854,29 +854,33 @@ function createWorkflow(req, res) {
         is_default ? 1 : 0,
         is_active === 0 || is_active === false ? 0 : 1,
         now,
-        now
-      );
-
-    const insertStage = db.prepare(
-      `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
-       VALUES (?, ?, ?, ?, ?, ?)`
+        now,
+      ],
+      conn
     );
-    stages.forEach((st, idx) => {
+
+    for (let idx = 0; idx < stages.length; idx += 1) {
+      const st = stages[idx];
       const reqFlag = st.is_optional ? 0 : st.is_required === 0 || st.is_required === false ? 0 : 1;
-      insertStage.run(
-        wfRes.lastInsertRowid,
-        idx + 1,
-        st.stage_label ? String(st.stage_label).trim() : `Stage ${idx + 1}`,
-        Number(st.officer_user_id),
-        reqFlag,
-        reqFlag === 0 ? 1 : 0
+      await execute(
+        `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          wfRes.insertId,
+          idx + 1,
+          st.stage_label ? String(st.stage_label).trim() : `Stage ${idx + 1}`,
+          Number(st.officer_user_id),
+          reqFlag,
+          reqFlag === 0 ? 1 : 0,
+        ],
+        conn
       );
-    });
+    }
 
-    return wfRes.lastInsertRowid;
-  })();
+    return wfRes.insertId;
+  });
 
-  logAudit({
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -890,7 +894,7 @@ function createWorkflow(req, res) {
   return res.status(201).json({ id: workflowId, message: 'Approval workflow created.' });
 }
 
-function updateWorkflow(req, res) {
+async function updateWorkflow(req, res) {
   const id = Number(req.params.id);
   const {
     name,
@@ -907,68 +911,72 @@ function updateWorkflow(req, res) {
     return res.status(400).json({ error: 'Workflow name and at least one officer stage are required.' });
   }
 
-  const db = getDb();
-  const existing = db.prepare(`SELECT id FROM approval_workflows WHERE id = ?`).get(id);
+  const existing = await queryOne(`SELECT id FROM approval_workflows WHERE id = ?`, [id]);
   if (!existing) {
     return res.status(404).json({ error: 'Workflow not found.' });
   }
 
-  const dup = db
-    .prepare(`SELECT id FROM approval_workflows WHERE LOWER(name) = LOWER(?) AND id != ?`)
-    .get(String(name).trim(), id);
+  const dup = await queryOne(
+    `SELECT id FROM approval_workflows WHERE LOWER(name) = LOWER(?) AND id != ?`,
+    [String(name).trim(), id]
+  );
   if (dup) {
     return res.status(409).json({ error: 'Another workflow already uses that name.' });
   }
 
   for (let i = 0; i < stages.length; i += 1) {
-    const off = db
-      .prepare(`SELECT id, role, is_active FROM users WHERE id = ?`)
-      .get(Number(stages[i].officer_user_id));
+    const off = await queryOne(`SELECT id, role, is_active FROM users WHERE id = ?`, [
+      Number(stages[i].officer_user_id),
+    ]);
     if (!off || off.role !== 'approving_officer' || off.is_active !== 1) {
       return res.status(400).json({ error: `Stage ${i + 1} must reference an active approving officer.` });
     }
   }
 
-  db.transaction(() => {
+  await withTransaction(async (conn) => {
     if (is_default) {
-      db.prepare(`UPDATE approval_workflows SET is_default = 0 WHERE id != ?`).run(id);
+      await execute(`UPDATE approval_workflows SET is_default = 0 WHERE id != ?`, [id], conn);
     }
 
-    db.prepare(
+    await execute(
       `UPDATE approval_workflows
        SET name = ?, description = ?, category_id = ?, completion_rule = ?, terminate_on_rejection = ?, is_default = ?, is_active = ?, updated_at = ?
-       WHERE id = ?`
-    ).run(
-      String(name).trim(),
-      String(description).trim(),
-      category_id ? Number(category_id) : null,
-      completion_rule === 'all_stages' ? 'all_stages' : 'sequential_required',
-      terminate_on_rejection ? 1 : 0,
-      is_default ? 1 : 0,
-      is_active === 0 || is_active === false ? 0 : 1,
-      nowIso(),
-      id
-    );
-
-    db.prepare(`DELETE FROM workflow_stages WHERE workflow_id = ?`).run(id);
-    const insertStage = db.prepare(
-      `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    );
-    stages.forEach((st, idx) => {
-      const reqFlag = st.is_optional ? 0 : st.is_required === 0 || st.is_required === false ? 0 : 1;
-      insertStage.run(
+       WHERE id = ?`,
+      [
+        String(name).trim(),
+        String(description).trim(),
+        category_id ? Number(category_id) : null,
+        completion_rule === 'all_stages' ? 'all_stages' : 'sequential_required',
+        terminate_on_rejection ? 1 : 0,
+        is_default ? 1 : 0,
+        is_active === 0 || is_active === false ? 0 : 1,
+        nowIso(),
         id,
-        idx + 1,
-        st.stage_label ? String(st.stage_label).trim() : `Stage ${idx + 1}`,
-        Number(st.officer_user_id),
-        reqFlag,
-        reqFlag === 0 ? 1 : 0
-      );
-    });
-  })();
+      ],
+      conn
+    );
 
-  logAudit({
+    await execute(`DELETE FROM workflow_stages WHERE workflow_id = ?`, [id], conn);
+    for (let idx = 0; idx < stages.length; idx += 1) {
+      const st = stages[idx];
+      const reqFlag = st.is_optional ? 0 : st.is_required === 0 || st.is_required === false ? 0 : 1;
+      await execute(
+        `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [
+          id,
+          idx + 1,
+          st.stage_label ? String(st.stage_label).trim() : `Stage ${idx + 1}`,
+          Number(st.officer_user_id),
+          reqFlag,
+          reqFlag === 0 ? 1 : 0,
+        ],
+        conn
+      );
+    }
+  });
+
+  await logAudit({
     actorUserId: req.user.id,
     actorUsername: req.user.username,
     actorRole: req.user.role,
@@ -982,8 +990,7 @@ function updateWorkflow(req, res) {
   return res.json({ message: 'Approval workflow updated.' });
 }
 
-function listPersonnel(req, res) {
-  const db = getDb();
+async function listPersonnel(req, res) {
   const { search = '' } = req.query;
   const params = [];
   let whereClause = '';
@@ -993,21 +1000,19 @@ function listPersonnel(req, res) {
     params.push(q, q, q, q);
   }
 
-  const personnel = db
-    .prepare(
-      `SELECT p.*, u.username, u.role, u.is_active
-       FROM personnel p
-       JOIN users u ON u.id = p.user_id
-       ${whereClause}
-       ORDER BY p.full_name ASC`
-    )
-    .all(...params);
+  const personnel = await queryAll(
+    `SELECT p.*, u.username, u.role, u.is_active
+     FROM personnel p
+     JOIN users u ON u.id = p.user_id
+     ${whereClause}
+     ORDER BY p.full_name ASC`,
+    params
+  );
 
   return res.json({ personnel });
 }
 
-function listAuditLogs(req, res) {
-  const db = getDb();
+async function listAuditLogs(req, res) {
   const { search = '', action = '', limit = 200 } = req.query;
   const conditions = [];
   const params = [];
@@ -1025,94 +1030,15 @@ function listAuditLogs(req, res) {
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 10), 500);
 
-  const logs = db
-    .prepare(
-      `SELECT * FROM audit_logs ${whereClause} ORDER BY created_at DESC, id DESC LIMIT ?`
-    )
-    .all(...params, safeLimit);
+  const logs = await queryAll(
+    `SELECT * FROM audit_logs ${whereClause} ORDER BY created_at DESC, id DESC LIMIT ?`,
+    [...params, safeLimit]
+  );
 
   return res.json({ logs });
 }
 
-// ---------------------------------------------------------------------------
-// SQL Editor (administrator only)
-// ---------------------------------------------------------------------------
-const SQL_MAX_ROWS = 500;
-
-function listSqlTables(req, res) {
-  const db = getDb();
-  const tables = db
-    .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
-    .all()
-    .map(({ name }) => ({
-      name,
-      columns: db.prepare(`PRAGMA table_info("${name}")`).all().map((c) => ({ name: c.name, type: c.type, pk: !!c.pk })),
-      row_count: db.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get().n,
-    }));
-  res.json({ tables });
-}
-
-function runSql(req, res) {
-  const sql = String(req.body?.sql || '').trim();
-  if (!sql) return res.status(400).json({ error: 'Enter a SQL statement.' });
-  // ATTACH/VACUUM INTO can create files on the host, load_extension can run native code, and
-  // PRAGMA can change settings (e.g. foreign_keys) on the server's shared connection.
-  if (/\b(attach|detach|load_extension|pragma|vacuum)\b/i.test(sql)) {
-    return res.status(400).json({ error: 'ATTACH, DETACH, VACUUM, PRAGMA and load_extension are not allowed here.' });
-  }
-
-  const db = getDb();
-  let stmt;
-  try {
-    stmt = db.prepare(sql); // rejects multiple statements
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-
-  try {
-    if (stmt.readonly) {
-      if (!stmt.reader) {
-        return res.status(400).json({ error: 'Only SELECT queries and data changes (INSERT, UPDATE, DELETE, CREATE, ALTER, DROP) are supported.' });
-      }
-      const rows = [];
-      for (const row of stmt.iterate()) {
-        if (rows.length === SQL_MAX_ROWS) break;
-        rows.push(row);
-      }
-      return res.json({ type: 'rows', columns: stmt.columns().map((c) => c.name), rows, truncated: rows.length === SQL_MAX_ROWS });
-    }
-
-    // Keeps the audit trail tamper-proof from this editor.
-    if (/\baudit_logs\b/i.test(sql)) {
-      return res.status(400).json({ error: 'The audit_logs table is read-only in the SQL editor.' });
-    }
-    if (req.body?.confirm_write !== true) {
-      return res.status(409).json({ needs_confirm: true, error: 'This statement changes data. Confirm to run it.' });
-    }
-    // Writes with RETURNING are readers too: collect the rows, then count them as changes.
-    const returned = stmt.reader ? stmt.all() : null;
-    const info = returned ? { changes: returned.length, lastInsertRowid: 0 } : stmt.run();
-    logAudit({
-      actorUserId: req.user.id,
-      actorUsername: req.user.username,
-      actorRole: req.user.role,
-      action: 'SQL_EXECUTED',
-      targetType: 'database',
-      details: { sql: sql.slice(0, 2000), changes: info.changes },
-      ipAddress: getRequestIp(req),
-    });
-    if (returned) {
-      return res.json({ type: 'rows', columns: stmt.columns().map((c) => c.name), rows: returned, truncated: false, changes: info.changes });
-    }
-    return res.json({ type: 'write', changes: info.changes, last_insert_rowid: Number(info.lastInsertRowid) });
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
-}
-
 module.exports = {
-  listSqlTables,
-  runSql,
   getAdminDashboardStats,
   listUsers,
   createUser,

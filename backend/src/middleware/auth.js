@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { getDb } = require('../database/db');
+const { queryOne } = require('../database/db');
 
 function getJwtSecret() {
   return process.env.JWT_SECRET || 'dev-prototype-internal-lan-secret-change-in-env';
@@ -17,14 +17,13 @@ function signAuthToken(user) {
   );
 }
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization || '';
   let token = null;
 
   if (authHeader.startsWith('Bearer ')) {
     token = authHeader.slice(7).trim();
   } else if (typeof req.query.token === 'string' && req.query.token.length > 0) {
-    // Supported for direct browser CSV download links when needed
     token = req.query.token.trim();
   }
 
@@ -34,25 +33,24 @@ function authenticate(req, res, next) {
 
   try {
     const payload = jwt.verify(token, getJwtSecret());
-    const db = getDb();
-    const user = db
-      .prepare(
-        `SELECT
-          u.id,
-          u.username,
-          u.role,
-          u.is_active,
-          p.id AS personnel_record_id,
-          p.personnel_id,
-          p.full_name,
-          p.designation,
-          p.unit,
-          p.contact_number
-        FROM users u
-        LEFT JOIN personnel p ON p.user_id = u.id
-        WHERE u.id = ?`
-      )
-      .get(payload.sub);
+    const user = await queryOne(
+      `SELECT
+        u.id,
+        u.username,
+        u.role,
+        u.is_active,
+        p.id AS personnel_record_id,
+        p.personnel_id,
+        p.full_name,
+        p.designation,
+        p.unit,
+        p.contact_number,
+        p.permanent_address
+      FROM users u
+      LEFT JOIN personnel p ON p.user_id = u.id
+      WHERE u.id = ?`,
+      [payload.sub]
+    );
 
     if (!user) {
       return res.status(401).json({ error: 'Account no longer exists.' });
