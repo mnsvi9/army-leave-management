@@ -34,8 +34,5 @@ router.put('/workflows/:id', adminController.updateWorkflow);
 router.get('/personnel', adminController.listPersonnel);
 router.get('/audit-logs', adminController.listAuditLogs);
 
-// SQL Editor
-router.get('/sql/tables', adminController.listSqlTables);
-router.post('/sql/query', adminController.runSql);
 
 module.exports = router;
