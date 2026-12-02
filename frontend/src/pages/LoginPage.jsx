@@ -3,7 +3,7 @@ import { useNavigate, Navigate } from 'react-router-dom';
 import { Lock, User, AlertCircle, Eye, EyeOff, Users, Plane, ClipboardList } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api, { extractErrorMessage } from '../services/api';
-import { getHomeRouteForRole, formatDate } from '../utils/formatters';
+import { getHomeRouteForRole } from '../utils/formatters';
 
 const RANK_ROWS = [
   ['OFFR', 'OFFRs'],
@@ -60,17 +60,6 @@ function UnitSummary() {
 
       <StatBox icon={Plane} title="On Leave" total={stats?.on_leave.total}>
         <RankCounts counts={stats?.on_leave} />
-        {stats?.on_leave.people.length > 0 && (
-          <ul className="mt-3 space-y-1.5 max-h-40 overflow-y-auto pr-1">
-            {stats.on_leave.people.map((p, i) => (
-              <li key={i} className="flex items-baseline gap-2 text-xs text-army-dark">
-                <span className="font-bold text-army-mossDark w-9 shrink-0">{p.rank_category}</span>
-                <span className="font-semibold truncate">{p.full_name}</span>
-                <span className="ml-auto text-army-dark/60 shrink-0">till {formatDate(p.end_date)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </StatBox>
 
       <div className="md:col-span-2">

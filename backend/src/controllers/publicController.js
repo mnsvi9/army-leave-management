@@ -17,10 +17,9 @@ async function getLoginStats(req, res) {
     );
 
     const onLeave = await queryAll(
-      `SELECT p.full_name, p.designation, p.rank_category, a.end_date
+      `SELECT p.rank_category
        FROM leave_applications a JOIN personnel p ON p.id = a.personnel_id
-       WHERE a.status = 'Approved' AND a.start_date <= ? AND a.end_date >= ?
-       ORDER BY FIELD(p.rank_category, 'OFFR', 'JCO', 'OR'), p.full_name`,
+       WHERE a.status = 'Approved' AND a.start_date <= ? AND a.end_date >= ?`,
       [today, today]
     );
 
@@ -37,7 +36,7 @@ async function getLoginStats(req, res) {
 
     return res.json({
       strength: { total: members.length, ...countByRank(members) },
-      on_leave: { total: onLeave.length, ...countByRank(onLeave), people: onLeave },
+      on_leave: { total: onLeave.length, ...countByRank(onLeave) },
       pending_by_officer: pending.map((o) => ({ ...o, pending: Number(o.pending) })),
     });
   } catch (err) {
