@@ -55,7 +55,7 @@ async function startServer() {
     });
   } catch (err) {
     console.error('\nFailed to connect or initialize MySQL database.');
-    console.error('Make sure XAMPP MySQL is running and credentials in backend/.env are correct.');
+    console.error('Make sure the MySQL/MariaDB server is running and credentials in backend/.env are correct.');
     console.error(err);
     process.exit(1);
   }

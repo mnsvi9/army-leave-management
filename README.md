@@ -77,7 +77,7 @@ Open from any device on the same LAN:
   - [en0] http://192.168.1.10:5050
 ```
 
-Shortcuts: double-click **`start-lan.bat`** on Windows, or run **`./start-lan.sh`** on macOS/Linux (they run setup automatically the first time). Make sure your MySQL server (e.g., XAMPP MySQL on port `3306`) is running first.
+Shortcuts: double-click **`start-lan.bat`** on Windows, or run **`./start-lan.sh`** on macOS/Linux (they run setup automatically the first time). Make sure your MySQL server (MariaDB or MySQL on port `3306`) is running first.
 
 ### Development mode (live reload)
 

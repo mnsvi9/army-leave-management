@@ -1,5 +1,5 @@
 -- Army Leave Management System
--- Central MySQL / MariaDB Relational Schema (XAMPP / MySQL 8 compatible)
+-- Central MySQL / MariaDB Relational Schema (MariaDB 10+ / MySQL 8 compatible)
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
