@@ -5,6 +5,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { getHomeRouteForRole } from './utils/formatters';
 
 import LoginPage from './pages/LoginPage';
+import HomePage from './pages/HomePage';
 import ProfilePage from './pages/ProfilePage';
 import PersonnelDashboard from './pages/PersonnelDashboard';
 import ApplyLeavePage from './pages/ApplyLeavePage';
@@ -32,7 +33,7 @@ function RootRedirect() {
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <HomePage />;
   }
   return <Navigate to={getHomeRouteForRole(user.role)} replace />;
 }

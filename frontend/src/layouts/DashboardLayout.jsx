@@ -58,7 +58,7 @@ export default function DashboardLayout({ title, subtitle, actions, children }) 
 
   const handleLogout = async () => {
     await logout();
-    navigate('/login');
+    navigate('/');
   };
 
   const SidebarContent = () => (
