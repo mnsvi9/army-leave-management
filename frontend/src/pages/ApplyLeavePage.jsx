@@ -98,6 +98,10 @@ export default function ApplyLeavePage() {
       setError('Please complete all required fields.');
       return;
     }
+    if (!/^\d{10}$/.test(form.contact_phone.trim())) {
+      setError('Phone number during leave must be exactly 10 digits.');
+      return;
+    }
     if (totalDays <= 0) {
       setError('End date must be on or after start date.');
       return;
@@ -246,9 +250,13 @@ export default function ApplyLeavePage() {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
                     value={form.contact_phone}
-                    onChange={(e) => setForm({ ...form, contact_phone: e.target.value })}
+                    onChange={(e) => setForm({ ...form, contact_phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                     placeholder="e.g., 9876543210"
+                    pattern="\d{10}"
+                    maxLength={10}
+                    title="Enter exactly 10 digits"
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
                   />

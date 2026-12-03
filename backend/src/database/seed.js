@@ -43,6 +43,7 @@ async function seedIfEmpty(forceReset = false) {
       contactNumber,
       permanentAddress = '',
       isActive = 1,
+      rankCategory = role === 'approving_officer' ? 'OFFR' : 'OR',
     }) => {
       const userRes = await execute(
         `INSERT INTO users (username, password_hash, role, is_active, created_at, updated_at)
@@ -55,7 +56,7 @@ async function seedIfEmpty(forceReset = false) {
       const persRes = await execute(
         `INSERT INTO personnel (user_id, personnel_id, full_name, designation, rank_category, unit, contact_number, permanent_address, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, personnelId, fullName, designation, role === 'approving_officer' ? 'OFFR' : 'OR', unit, contactNumber, permanentAddress || null, now, now],
+        [userId, personnelId, fullName, designation, rankCategory, unit, contactNumber, permanentAddress || null, now, now],
         conn
       );
       return { userId, personnelRowId: persRes.insertId };
@@ -168,6 +169,33 @@ async function seedIfEmpty(forceReset = false) {
       isActive: 0,
     });
 
+    // Junior Commissioned Officers apply like soldiers
+    const jco1 = await createAccount({
+      username: 'jco1',
+      password: 'Jco@1234',
+      role: 'personnel',
+      rankCategory: 'JCO',
+      personnelId: 'JCO-DEV-501',
+      fullName: 'Sub. Rajesh Yadav',
+      designation: 'Subedar (Platoon 2IC)',
+      unit: '101 Signals Unit',
+      contactNumber: '90000-50001',
+      permanentAddress: 'Vill. Bhojpur, Post Ara, Distt. Bhojpur, Bihar - 802301',
+    });
+
+    const jco2 = await createAccount({
+      username: 'jco2',
+      password: 'Jco@1234',
+      role: 'personnel',
+      rankCategory: 'JCO',
+      personnelId: 'JCO-DEV-502',
+      fullName: 'Nb Sub. Gurpreet Singh',
+      designation: 'Naib Subedar (Signals Supervisor)',
+      unit: '101 Signals Unit',
+      contactNumber: '90000-50002',
+      permanentAddress: 'Vill. Kot Fatta, Distt. Bathinda, Punjab - 151101',
+    });
+
     // Leave Categories: ONLY Annual, Casual, Sick, and Emergency Leave
     const categories = [
       { code: 'AL', name: 'Annual Leave', desc: 'Planned annual privilege leave as configured by unit policy.', limit: 30, maxDays: 30, doc: 0 },
@@ -192,6 +220,8 @@ async function seedIfEmpty(forceReset = false) {
       soldier2.personnelRowId,
       soldier3.personnelRowId,
       soldier4.personnelRowId,
+      jco1.personnelRowId,
+      jco2.personnelRowId,
       officer1.personnelRowId,
       officer2.personnelRowId,
       officer3.personnelRowId,
@@ -262,6 +292,27 @@ async function seedIfEmpty(forceReset = false) {
       [wfShort, officer2.userId],
       conn
     );
+
+    // Officers' own leave: stage order is seniority, so each officer is approved by those after them.
+    const wfOfficersRes = await execute(
+      `INSERT INTO approval_workflows (name, description, category_id, applies_to, completion_rule, terminate_on_rejection, is_default, is_active, created_at, updated_at)
+       VALUES (?, ?, NULL, 'officers', 'sequential_required', 1, 1, 1, ?, ?)`,
+      ["Officers' Leave Chain", 'Junior to senior. An officer\'s leave is approved by the officers in the stages above them.', now, now],
+      conn
+    );
+    const officerChain = [
+      ['Stage 1: Platoon Commander', officer1.userId],
+      ['Stage 2: Company Commander', officer2.userId],
+      ['Stage 3: Unit Adjutant', officer3.userId],
+      ['Stage 4: Commanding Officer', officer4.userId],
+    ];
+    for (let i = 0; i < officerChain.length; i += 1) {
+      await execute(
+        `INSERT INTO workflow_stages (workflow_id, stage_order, stage_label, officer_user_id, is_required, is_optional) VALUES (?, ?, ?, ?, 1, 0)`,
+        [wfOfficersRes.insertId, i + 1, officerChain[i][0], officerChain[i][1]],
+        conn
+      );
+    }
 
     // Application 1: Forwarded for Approval (Officer 1 Approved, Officer 2 Pending Review)
     const app1Id = (

@@ -17,6 +17,7 @@ export default function AdminWorkflowsPage() {
     name: '',
     description: '',
     category_id: '',
+    applies_to: 'soldiers',
     completion_rule: 'sequential_required',
     terminate_on_rejection: true,
     is_default: false,
@@ -53,6 +54,7 @@ export default function AdminWorkflowsPage() {
       name: '',
       description: '',
       category_id: '',
+      applies_to: 'soldiers',
       completion_rule: 'sequential_required',
       terminate_on_rejection: true,
       is_default: false,
@@ -71,6 +73,7 @@ export default function AdminWorkflowsPage() {
       name: wf.name,
       description: wf.description || '',
       category_id: wf.category_id ? String(wf.category_id) : '',
+      applies_to: wf.applies_to || 'soldiers',
       completion_rule: wf.completion_rule || 'sequential_required',
       terminate_on_rejection: wf.terminate_on_rejection === 1,
       is_default: wf.is_default === 1,
@@ -167,6 +170,13 @@ export default function AdminWorkflowsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <GitBranch className="w-4 h-4 text-army-mossDark" />
                       <h3 className="text-base font-bold text-army-dark">{wf.name}</h3>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-2xs font-semibold ${
+                          wf.applies_to === 'officers' ? 'bg-army-dark text-white' : 'bg-army-reseda/25 text-army-dark'
+                        }`}
+                      >
+                        {wf.applies_to === 'officers' ? "Officers' leave" : 'Soldiers (JCOs & ORs)'}
+                      </span>
                       {wf.is_default === 1 && (
                         <span className="px-2.5 py-0.5 rounded-full text-2xs font-semibold bg-army-mossDark text-white">
                           Default
@@ -252,6 +262,22 @@ export default function AdminWorkflowsPage() {
               />
             </div>
             <div>
+              <label className="block text-xs font-semibold mb-1">Applies To</label>
+              <select
+                value={form.applies_to}
+                onChange={(e) => setForm({ ...form, applies_to: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-army-gray bg-white text-sm"
+              >
+                <option value="soldiers">Soldiers (JCOs &amp; ORs)</option>
+                <option value="officers">Officers' own leave</option>
+              </select>
+              {form.applies_to === 'officers' && (
+                <p className="text-2xs text-army-dark/70 mt-1">
+                  List officers junior to senior. An officer&apos;s leave goes only to the officers in later stages.
+                </p>
+              )}
+            </div>
+            <div>
               <label className="block text-xs font-semibold mb-1">Leave Category Scope</label>
               <select
                 value={form.category_id}
@@ -294,7 +320,7 @@ export default function AdminWorkflowsPage() {
                 checked={form.is_default}
                 onChange={(e) => setForm({ ...form, is_default: e.target.checked })}
               />
-              Set as default workflow
+              Set as default workflow for this group
             </label>
             <label className="inline-flex items-center gap-2">
               <input

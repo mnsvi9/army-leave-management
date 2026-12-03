@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS approval_workflows (
   name VARCHAR(150) NOT NULL UNIQUE,
   description TEXT NULL,
   category_id INT NULL,
+  applies_to ENUM('soldiers', 'officers') NOT NULL DEFAULT 'soldiers',
   completion_rule ENUM('sequential_required', 'all_stages') NOT NULL DEFAULT 'sequential_required',
   terminate_on_rejection TINYINT(1) NOT NULL DEFAULT 1,
   is_default TINYINT(1) NOT NULL DEFAULT 0,

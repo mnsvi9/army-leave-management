@@ -5,8 +5,12 @@ const {
   generateApplicationCode,
   getFullApplicationDetails,
   selectWorkflowForCategory,
+  getApplicantGroup,
   initializeAndForwardStageOne,
 } = require('../services/workflowService');
+
+const PHONE_RE = /^\d{10}$/;
+const PHONE_ERROR = 'Phone number during leave must be exactly 10 digits.';
 
 async function getMyProfile(req, res) {
   const year = new Date().getUTCFullYear();
@@ -217,10 +221,13 @@ async function createApplication(req, res) {
       ? `${String(contact_phone).trim()} | ${String(leave_address).trim()}`
       : contact_during_leave;
 
-  if (!category_id || !start_date || !end_date || !reason || !resolvedContact) {
+  if (!category_id || !start_date || !end_date || !reason || !contact_phone || !resolvedContact) {
     return res.status(400).json({
       error: 'Leave type, start date, end date, reason, phone number, and address during leave are required.',
     });
+  }
+  if (!PHONE_RE.test(String(contact_phone).trim())) {
+    return res.status(400).json({ error: PHONE_ERROR });
   }
 
   const totalDays = calculateInclusiveDays(start_date, end_date);
@@ -258,7 +265,7 @@ async function createApplication(req, res) {
     });
   }
 
-  const defaultWf = await selectWorkflowForCategory(category.id);
+  const defaultWf = await selectWorkflowForCategory(category.id, null, await getApplicantGroup(personnelId));
   const now = nowIso();
   const initialStatus = save_as_draft ? 'Draft' : 'Submitted';
 
@@ -348,7 +355,7 @@ async function submitDraftApplication(req, res) {
   }
 
   const now = nowIso();
-  const defaultWf = await selectWorkflowForCategory(app.category_id);
+  const defaultWf = await selectWorkflowForCategory(app.category_id, null, await getApplicantGroup(app.personnel_id));
 
   await withTransaction(async (conn) => {
     await execute(
@@ -418,6 +425,10 @@ async function updateAndResubmitApplication(req, res) {
       ? `${String(contact_phone).trim()} | ${String(leave_address).trim()}`
       : contact_during_leave;
 
+  if (contact_phone !== undefined && !PHONE_RE.test(String(contact_phone).trim())) {
+    return res.status(400).json({ error: PHONE_ERROR });
+  }
+
   const totalDays = calculateInclusiveDays(start_date, end_date);
   if (totalDays === null) {
     return res.status(400).json({ error: 'Invalid start or end date.' });
@@ -462,7 +473,7 @@ async function updateAndResubmitApplication(req, res) {
     );
 
     if (resubmit) {
-      const wf = app.workflow_id ? { id: app.workflow_id } : await selectWorkflowForCategory(category.id, conn);
+      const wf = app.workflow_id ? { id: app.workflow_id } : await selectWorkflowForCategory(category.id, conn, await getApplicantGroup(app.personnel_id, conn));
       if (wf && wf.id) {
         const updatedAppRow = await queryOne(`SELECT * FROM leave_applications WHERE id = ?`, [app.id], conn);
         await initializeAndForwardStageOne(conn, {

@@ -108,25 +108,27 @@ async function getFullApplicationDetails(appIdOrCode, conn = null) {
   };
 }
 
-async function selectWorkflowForCategory(categoryId, conn = null) {
-  const categorySpecific = await queryOne(
-    `SELECT * FROM approval_workflows
-     WHERE category_id = ? AND is_active = 1
-     ORDER BY is_default DESC, id ASC LIMIT 1`,
-    [categoryId],
+// 'officers' for approving officers and OFFR-rank personnel, else 'soldiers' (JCOs / ORs).
+async function getApplicantGroup(personnelId, conn = null) {
+  const row = await queryOne(
+    `SELECT u.role, p.rank_category FROM personnel p JOIN users u ON u.id = p.user_id WHERE p.id = ?`,
+    [personnelId],
     conn
   );
-  if (categorySpecific) {
-    return categorySpecific;
-  }
+  return row && (row.role === 'approving_officer' || row.rank_category === 'OFFR') ? 'officers' : 'soldiers';
+}
 
-  return queryOne(
-    `SELECT * FROM approval_workflows
-     WHERE is_active = 1
-     ORDER BY is_default DESC, id ASC LIMIT 1`,
-    [],
-    conn
-  );
+async function selectWorkflowForCategory(categoryId, conn = null, group = 'soldiers') {
+  const pick = (appliesTo) =>
+    queryOne(
+      `SELECT * FROM approval_workflows
+       WHERE is_active = 1 AND applies_to = ? AND (category_id = ? OR category_id IS NULL)
+       ORDER BY category_id IS NULL, is_default DESC, id ASC LIMIT 1`,
+      [appliesTo, categoryId],
+      conn
+    );
+  // Officers fall back to the soldiers' chain when no officers' workflow is set up.
+  return (await pick(group)) || (group === 'officers' ? pick('soldiers') : null);
 }
 
 // When an approving officer applies, only officers above them in the chain review it.
@@ -191,7 +193,11 @@ async function initializeAndForwardStageOne(
     }
   } else {
     if (!resolvedWorkflowId) {
-      const defaultWf = await selectWorkflowForCategory(applicationRow.category_id, conn);
+      const defaultWf = await selectWorkflowForCategory(
+        applicationRow.category_id,
+        conn,
+        await getApplicantGroup(applicationRow.personnel_id, conn)
+      );
       if (!defaultWf) {
         const err = new Error('No active approval workflow configured. Contact Administrator.');
         err.statusCode = 400;
@@ -530,6 +536,7 @@ module.exports = {
   generateApplicationCode,
   getFullApplicationDetails,
   selectWorkflowForCategory,
+  getApplicantGroup,
   initializeAndForwardStageOne,
   processOfficerDecision,
 };

@@ -43,6 +43,8 @@ When the backend starts for the first time, it initializes `database/leave_manag
 | **Personnel / Soldier** | `soldier2` | `Soldier@1234` | `SOL-DEV-302` | Has sample `Approved` & `Under Verification` applications |
 | **Personnel / Soldier** | `soldier3` | `Soldier@1234` | `SOL-DEV-303` | Has sample `Submitted` application |
 | **Personnel (Inactive)** | `soldier4` | `Soldier@1234` | `SOL-DEV-304` | Inactive account (login blocked until Admin reactivates) |
+| **JCO** | `jco1` | `Jco@1234` | `JCO-DEV-501` | Subedar; applies like a soldier |
+| **JCO** | `jco2` | `Jco@1234` | `JCO-DEV-502` | Naib Subedar; applies like a soldier |
 
 ---
 

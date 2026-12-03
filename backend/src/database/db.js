@@ -117,6 +117,18 @@ async function initializeDatabase() {
         `UPDATE personnel p JOIN users u ON u.id = p.user_id SET p.rank_category = 'OFFR' WHERE u.role = 'approving_officer'`
       );
     }
+
+    // Safe migration: workflows are either for soldiers (JCOs/ORs) or for officers' own leave
+    const appliesCheck = await setupConn.query(
+      `SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'approval_workflows' AND COLUMN_NAME = 'applies_to'`,
+      [cfg.database]
+    );
+    if (appliesCheck[0][0].cnt === 0) {
+      await setupConn.query(
+        `ALTER TABLE approval_workflows ADD COLUMN applies_to ENUM('soldiers', 'officers') NOT NULL DEFAULT 'soldiers' AFTER category_id`
+      );
+    }
   } finally {
     await setupConn.end();
   }

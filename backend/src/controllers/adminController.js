@@ -14,7 +14,7 @@ const cleanRankCategory = (value, role) =>
 async function ensureOfficerInDefaultWorkflow(conn, officerUserId, designation) {
   const defaultWf = await queryOne(
     `SELECT id FROM approval_workflows
-     WHERE is_active = 1
+     WHERE is_active = 1 AND applies_to = 'soldiers'
      ORDER BY is_default DESC, id ASC
      LIMIT 1`,
     [],
@@ -791,7 +791,7 @@ async function listWorkflows(req, res) {
     `SELECT aw.*, lc.name AS category_name, lc.code AS category_code
      FROM approval_workflows aw
      LEFT JOIN leave_categories lc ON lc.id = aw.category_id
-     ORDER BY aw.is_default DESC, aw.name ASC`
+     ORDER BY aw.applies_to = 'officers', aw.is_default DESC, aw.name ASC`
   );
 
   const enriched = [];
@@ -820,8 +820,10 @@ async function createWorkflow(req, res) {
     terminate_on_rejection = 1,
     is_default = 0,
     is_active = 1,
+    applies_to = 'soldiers',
     stages = [],
   } = req.body || {};
+  const appliesTo = applies_to === 'officers' ? 'officers' : 'soldiers';
 
   if (!name || !Array.isArray(stages) || stages.length === 0) {
     return res.status(400).json({ error: 'Workflow name and at least one officer stage are required.' });
@@ -847,16 +849,17 @@ async function createWorkflow(req, res) {
   const now = nowIso();
   const workflowId = await withTransaction(async (conn) => {
     if (is_default) {
-      await execute(`UPDATE approval_workflows SET is_default = 0`, [], conn);
+      await execute(`UPDATE approval_workflows SET is_default = 0 WHERE applies_to = ?`, [appliesTo], conn);
     }
 
     const wfRes = await execute(
-      `INSERT INTO approval_workflows (name, description, category_id, completion_rule, terminate_on_rejection, is_default, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO approval_workflows (name, description, category_id, applies_to, completion_rule, terminate_on_rejection, is_default, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         String(name).trim(),
         String(description).trim(),
         category_id ? Number(category_id) : null,
+        appliesTo,
         completion_rule === 'all_stages' ? 'all_stages' : 'sequential_required',
         terminate_on_rejection ? 1 : 0,
         is_default ? 1 : 0,
@@ -912,8 +915,10 @@ async function updateWorkflow(req, res) {
     terminate_on_rejection = 1,
     is_default = 0,
     is_active = 1,
+    applies_to = 'soldiers',
     stages = [],
   } = req.body || {};
+  const appliesTo = applies_to === 'officers' ? 'officers' : 'soldiers';
 
   if (!name || !Array.isArray(stages) || stages.length === 0) {
     return res.status(400).json({ error: 'Workflow name and at least one officer stage are required.' });
@@ -943,17 +948,18 @@ async function updateWorkflow(req, res) {
 
   await withTransaction(async (conn) => {
     if (is_default) {
-      await execute(`UPDATE approval_workflows SET is_default = 0 WHERE id != ?`, [id], conn);
+      await execute(`UPDATE approval_workflows SET is_default = 0 WHERE id != ? AND applies_to = ?`, [id, appliesTo], conn);
     }
 
     await execute(
       `UPDATE approval_workflows
-       SET name = ?, description = ?, category_id = ?, completion_rule = ?, terminate_on_rejection = ?, is_default = ?, is_active = ?, updated_at = ?
+       SET name = ?, description = ?, category_id = ?, applies_to = ?, completion_rule = ?, terminate_on_rejection = ?, is_default = ?, is_active = ?, updated_at = ?
        WHERE id = ?`,
       [
         String(name).trim(),
         String(description).trim(),
         category_id ? Number(category_id) : null,
+        appliesTo,
         completion_rule === 'all_stages' ? 'all_stages' : 'sequential_required',
         terminate_on_rejection ? 1 : 0,
         is_default ? 1 : 0,
