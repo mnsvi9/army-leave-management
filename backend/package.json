@@ -1,7 +1,7 @@
 {
   "name": "army-leave-management-backend",
   "version": "1.0.0",
-  "description": "Internal LAN-based Army Leave Management System prototype backend (Express + SQLite)",
+  "description": "Internal LAN-based Army Leave Management System prototype backend (Express + MariaDB/MySQL)",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

@@ -2,7 +2,7 @@
   "name": "army-leave-management",
   "version": "1.0.0",
   "private": true,
-  "description": "Army Leave Management System - one server for the LAN (frontend + API + central SQLite database)",
+  "description": "Unit Leave Management System - one LAN server for the web app, REST API and MariaDB/MySQL database",
   "engines": {
     "node": ">=22"
   },
