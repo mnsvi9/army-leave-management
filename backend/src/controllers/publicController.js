@@ -24,7 +24,7 @@ async function getLoginStats(req, res) {
     );
 
     const pending = await queryAll(
-      // No names on this public page: officers are shown as Officer1, Officer2... in a fixed order.
+      // No names on this public page: officers are shown as OFFICER 1, OFFICER 2... in a fixed order.
       `SELECT CAST(COALESCE(SUM(aoa.decision_status = 'Pending Review'), 0) AS UNSIGNED) AS pending
        FROM users u
        LEFT JOIN application_officer_assignments aoa ON aoa.officer_user_id = u.id
@@ -36,7 +36,7 @@ async function getLoginStats(req, res) {
     return res.json({
       strength: { total: members.length, ...countByRank(members) },
       on_leave: { total: onLeave.length, ...countByRank(onLeave) },
-      pending_by_officer: pending.map((o, i) => ({ label: `Officer${i + 1}`, pending: Number(o.pending) })),
+      pending_by_officer: pending.map((o, i) => ({ label: `OFFICER ${i + 1}`, pending: Number(o.pending) })),
     });
   } catch (err) {
     console.error('Login stats failed:', err);
