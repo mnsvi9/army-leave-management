@@ -129,6 +129,24 @@ async function initializeDatabase() {
         `ALTER TABLE approval_workflows ADD COLUMN applies_to ENUM('soldiers', 'officers') NOT NULL DEFAULT 'soldiers' AFTER category_id`
       );
     }
+
+    // Safe migration: father's name, home address parts and NRS for the leave certificate
+    const addColumn = async (table, column, definition) => {
+      const [rows] = await setupConn.query(
+        `SELECT COUNT(*) AS cnt FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+        [cfg.database, table, column]
+      );
+      if (rows[0].cnt === 0) await setupConn.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    };
+    await addColumn('personnel', 'father_name', 'VARCHAR(150) NULL AFTER permanent_address');
+    await addColumn('personnel', 'addr_village', 'VARCHAR(150) NULL AFTER father_name');
+    await addColumn('personnel', 'addr_po', 'VARCHAR(150) NULL AFTER addr_village');
+    await addColumn('personnel', 'addr_tehsil', 'VARCHAR(150) NULL AFTER addr_po');
+    await addColumn('personnel', 'addr_district', 'VARCHAR(150) NULL AFTER addr_tehsil');
+    await addColumn('personnel', 'addr_state', 'VARCHAR(150) NULL AFTER addr_district');
+    await addColumn('personnel', 'addr_pin', 'VARCHAR(6) NULL AFTER addr_state');
+    await addColumn('leave_applications', 'nrs', 'VARCHAR(150) NULL AFTER contact_during_leave');
   } finally {
     await setupConn.end();
   }

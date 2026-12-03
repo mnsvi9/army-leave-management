@@ -352,6 +352,11 @@ export default function ApplicationDetailsPage() {
                   </p>
                   <div className="rounded-xl bg-[#F6F7F4] border border-army-gray/40 p-3.5 text-army-dark leading-relaxed">
                     {application.contact_during_leave}
+                    {application.nrs && (
+                      <span className="block mt-1 text-xs">
+                        <strong>NRS:</strong> {application.nrs}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

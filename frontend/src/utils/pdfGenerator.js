@@ -39,41 +39,6 @@ function getShiftedDate(isoStr, offsetDays) {
   return formatShortDate(d.toISOString());
 }
 
-function parseAddress(addrStr) {
-  const res = { vill: '—', po: '—', teh: '—', dist: '—', state: '—', pin: '—', nrs: '—' };
-  if (!addrStr) return res;
-  const s = String(addrStr).trim();
-
-  const pinM = s.match(/\b(\d{6})\b/);
-  if (pinM) res.pin = pinM[1];
-
-  const villM = s.match(/Vill(?:age)?\.?\s*:?\s*([^,;]+)/i);
-  if (villM) res.vill = villM[1].trim();
-
-  const poM = s.match(/(?:P\.?O\.?|Post(?:\s+Office)?)\.?\s*:?\s*([^,;]+)/i);
-  if (poM) res.po = poM[1].trim();
-
-  const tehM = s.match(/Teh(?:sil)?\.?\s*:?\s*([^,;]+)/i);
-  if (tehM) res.teh = tehM[1].trim();
-
-  const distM = s.match(/Dist(?:t|rict)?\.?\s*:?\s*([^,;]+)/i);
-  if (distM) res.dist = distM[1].trim();
-
-  const stateM = s.match(/State\.?\s*:?\s*([^,;]+)/i);
-  if (stateM) res.state = stateM[1].trim();
-
-  const parts = s.split(',').map((x) => x.trim()).filter(Boolean);
-  if (res.vill === '—' && parts[0]) res.vill = parts[0].replace(/^(Vill\.?|Village)\s*/i, '');
-  if (res.po === '—' && parts[1]) res.po = parts[1].replace(/^(P\.?O\.?|Post Office)\s*/i, '');
-  if (res.dist === '—' && parts[2]) res.dist = parts[2].replace(/^(Dist\.?|District)\s*/i, '');
-  if (res.state === '—' && parts[3]) res.state = parts[3].replace(/\d+/g, '').trim();
-
-  if (res.teh === '—') res.teh = res.po !== '—' ? res.po : res.vill;
-  if (res.nrs === '—') res.nrs = res.dist !== '—' ? res.dist : res.teh;
-
-  return res;
-}
-
 function cleanRankAndName(name, designation) {
   let cleanName = (name || '').replace(/\(Dev\)/gi, '').trim();
   let rank = (designation || 'NK').trim();
@@ -89,14 +54,39 @@ function cleanRankAndName(name, designation) {
   return { rank: rank || 'NK', name: cleanName || 'Personnel' };
 }
 
+const BLANK = '__________';
+const orBlank = (v) => (v && String(v).trim()) || BLANK;
+
+/**
+ * Certificate values taken straight from the applicant's profile and the application.
+ * Anything not filled in prints as a blank line to be completed by hand, never a guess.
+ */
+export function getCertificateFields(application) {
+  const { rank, name } = cleanRankAndName(application.applicant_name, application.applicant_designation);
+  const leavePhone = String(application.contact_during_leave || '').split('|')[0].trim();
+  return {
+    rank,
+    name,
+    father: orBlank(application.applicant_father_name),
+    tele: orBlank(application.applicant_contact || leavePhone),
+    vill: orBlank(application.applicant_addr_village),
+    po: orBlank(application.applicant_addr_po),
+    teh: orBlank(application.applicant_addr_tehsil),
+    dist: orBlank(application.applicant_addr_district),
+    state: orBlank(application.applicant_addr_state),
+    pin: orBlank(application.applicant_addr_pin),
+    nrs: orBlank(application.nrs),
+  };
+}
+
 /**
  * Generates and downloads the authentic Army Leave Certificate PDF (Landscape Slip)
  */
 export function downloadLeaveCertificatePdf(application) {
   if (!application) return;
 
-  const { rank, name } = cleanRankAndName(application.applicant_name, application.applicant_designation);
-  const addr = parseAddress(application.applicant_permanent_address || application.contact_during_leave);
+  const addr = getCertificateFields(application);
+  const { rank, name } = addr;
 
   const startDate = formatShortDate(application.start_date);
   const endDate = formatShortDate(application.end_date);
@@ -115,10 +105,7 @@ export function downloadLeaveCertificatePdf(application) {
 
   const approvedOfficer = (application.assignments || [])
     .filter((a) => a.decision_status === 'Approved')
-    .sort((a, b) => b.stage_order - a.stage_order)[0] || {
-    officer_name: 'Officer Commanding',
-    officer_designation: 'Col',
-  };
+    .sort((a, b) => b.stage_order - a.stage_order)[0] || { officer_name: 'Officer Commanding' };
 
   // Landscape A4 dimensions: 841.89 x 595.28 points
   const stream = [];
@@ -224,11 +211,11 @@ export function downloadLeaveCertificatePdf(application) {
     '/F1 11 Tf 0 0 0 rg',
     '1 0 0 1 55 386 Tm (S/O Shri  ) Tj',
     '/F2 11 Tf',
-    '(Late Net Ram) Tj',
+    `(${esc(addr.father)}) Tj`,
     '/F1 11 Tf',
     ' (     Tele No  ) Tj',
     '/F2 11 Tf',
-    `(${esc(application.applicant_contact || '—')}) Tj`,
+    `(${esc(addr.tele)}) Tj`,
     'ET'
   );
 
@@ -351,7 +338,6 @@ export function downloadLeaveCertificatePdf(application) {
     'BT',
     '/F2 11 Tf 0 0 0 rg',
     `1 0 0 1 610 160 Tm (${esc(approvedOfficer.officer_name || 'Officer Commanding')}) Tj`,
-    '1 0 0 1 645 142 Tm (Col) Tj',
     '1 0 0 1 600 124 Tm (Officer Commanding) Tj',
     '/F1 9.5 Tf',
     '1 0 0 1 595 108 Tm (\\(Signature of OC Unit\\)) Tj',

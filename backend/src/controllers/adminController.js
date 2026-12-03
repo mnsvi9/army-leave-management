@@ -1,5 +1,6 @@
 const { queryOne, queryAll, execute, withTransaction } = require('../database/db');
 const { hashPassword } = require('../utils/password');
+const { validateHomeDetails, saveHomeDetails } = require('../utils/homeDetails');
 const { logAudit, getRequestIp } = require('../services/auditService');
 const { nowIso } = require('../utils/dateUtils');
 
@@ -134,7 +135,8 @@ async function listUsers(req, res) {
       p.rank_category,
       p.unit,
       p.contact_number,
-      p.permanent_address
+      p.permanent_address,
+      p.father_name, p.addr_village, p.addr_po, p.addr_tehsil, p.addr_district, p.addr_state, p.addr_pin
     FROM users u
     LEFT JOIN personnel p ON p.user_id = u.id
     ${whereClause}
@@ -170,6 +172,11 @@ async function createUser(req, res) {
 
     if (!VALID_ROLES.includes(role)) {
       return res.status(400).json({ error: 'Invalid role selected. Only Soldiers and Approving Officers can be added.' });
+    }
+
+    const homeError = validateHomeDetails(req.body);
+    if (homeError) {
+      return res.status(400).json({ error: homeError });
     }
 
     if (role === 'administrator') {
@@ -238,6 +245,7 @@ async function createUser(req, res) {
         [newUserId, cleanPersonnelId, cleanFullName, cleanDesignation, cleanRankCategory(rank_category, role), cleanUnit, cleanContact, cleanPermAddr, now, now],
         conn
       );
+      await saveHomeDetails(conn, newUserId, req.body);
 
       const categories = await queryAll(
         `SELECT id, default_annual_limit FROM leave_categories WHERE is_active = 1`,
@@ -279,7 +287,7 @@ async function createUser(req, res) {
 
     const created = await queryOne(
       `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at,
-              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address, p.father_name, p.addr_village, p.addr_po, p.addr_tehsil, p.addr_district, p.addr_state, p.addr_pin
        FROM users u LEFT JOIN personnel p ON p.user_id = u.id
        WHERE u.id = ?`,
       [createdUserId]
@@ -314,6 +322,11 @@ async function updateUser(req, res) {
 
     if (!VALID_ROLES.includes(role)) {
       return res.status(400).json({ error: 'Invalid role selected.' });
+    }
+
+    const homeError = validateHomeDetails(req.body);
+    if (homeError) {
+      return res.status(400).json({ error: homeError });
     }
 
     if (role === 'administrator') {
@@ -410,6 +423,8 @@ async function updateUser(req, res) {
         );
       }
 
+      await saveHomeDetails(conn, targetId, req.body);
+
       if (role === 'approving_officer') {
         const cleanDesig = String(designation).trim();
         const cleanName = String(full_name).trim();
@@ -451,7 +466,7 @@ async function updateUser(req, res) {
 
     const updated = await queryOne(
       `SELECT u.id, u.username, u.role, u.is_active, u.created_at, u.updated_at, u.last_login_at,
-              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address
+              p.id AS personnel_record_id, p.personnel_id, p.full_name, p.designation, p.rank_category, p.unit, p.contact_number, p.permanent_address, p.father_name, p.addr_village, p.addr_po, p.addr_tehsil, p.addr_district, p.addr_state, p.addr_pin
        FROM users u LEFT JOIN personnel p ON p.user_id = u.id
        WHERE u.id = ?`,
       [targetId]

@@ -39,6 +39,7 @@ export default function ApplyLeavePage() {
     reason: '',
     contact_phone: '',
     leave_address: '',
+    nrs: '',
   });
   const [editingApp, setEditingApp] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -68,6 +69,7 @@ export default function ApplyLeavePage() {
             reason: app.reason,
             contact_phone: parsed.phone,
             leave_address: parsed.address,
+            nrs: app.nrs || '',
           });
         } else if (cats.length > 0) {
           setForm((prev) => ({ ...prev, category_id: String(cats[0].id) }));
@@ -93,7 +95,8 @@ export default function ApplyLeavePage() {
       !form.end_date ||
       !form.reason.trim() ||
       !form.contact_phone.trim() ||
-      !form.leave_address.trim()
+      !form.leave_address.trim() ||
+      !form.nrs.trim()
     ) {
       setError('Please complete all required fields.');
       return;
@@ -120,6 +123,7 @@ export default function ApplyLeavePage() {
           reason: form.reason,
           contact_phone: form.contact_phone.trim(),
           leave_address: form.leave_address.trim(),
+          nrs: form.nrs.trim(),
           contact_during_leave: combinedContact,
           resubmit: !saveAsDraft,
         });
@@ -132,6 +136,7 @@ export default function ApplyLeavePage() {
           reason: form.reason,
           contact_phone: form.contact_phone.trim(),
           leave_address: form.leave_address.trim(),
+          nrs: form.nrs.trim(),
           contact_during_leave: combinedContact,
           save_as_draft: saveAsDraft,
         });
@@ -270,6 +275,21 @@ export default function ApplyLeavePage() {
                     value={form.leave_address}
                     onChange={(e) => setForm({ ...form, leave_address: e.target.value })}
                     placeholder="House No, Village/Street, Post, District, State, PIN"
+                    required
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="nrs" className="block text-xs font-semibold uppercase tracking-wider text-army-dark/80 mb-1.5">
+                    NRS (Nearest Railway Station) *
+                  </label>
+                  <input
+                    id="nrs"
+                    type="text"
+                    value={form.nrs}
+                    onChange={(e) => setForm({ ...form, nrs: e.target.value })}
+                    placeholder="e.g., Kotdwar"
+                    maxLength={150}
                     required
                     className="w-full px-3.5 py-2.5 rounded-xl border border-army-gray text-sm focus:outline-none focus:ring-2 focus:ring-army-mossDark"
                   />

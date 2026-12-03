@@ -196,6 +196,29 @@ async function seedIfEmpty(forceReset = false) {
       permanentAddress: 'Vill. Kot Fatta, Distt. Bathinda, Punjab - 151101',
     });
 
+    // S/O and home address parts used on the leave certificate (sample data)
+    const homeDetails = [
+      ['OFF-DEV-201', 'Mahendra Singh Rathore', 'Khimsar', 'Khimsar', 'Nagaur', 'Nagaur', 'Rajasthan', '341025'],
+      ['OFF-DEV-202', 'Prakash Deshmukh', 'Wadgaon', 'Wadgaon Sheri', 'Haveli', 'Pune', 'Maharashtra', '411014'],
+      ['OFF-DEV-203', 'Balwinder Singh Gill', 'Dhuri', 'Dhuri', 'Dhuri', 'Sangrur', 'Punjab', '148024'],
+      ['OFF-DEV-204', 'Raghavan Menon', 'Ottapalam', 'Ottapalam', 'Ottapalam', 'Palakkad', 'Kerala', '679101'],
+      ['SOL-DEV-301', 'Ram Prakash Tiwari', 'Rampur', 'Kotdwar', 'Kotdwar', 'Pauri Garhwal', 'Uttarakhand', '246149'],
+      ['SOL-DEV-302', 'Vasant Kulkarni', 'Sidhbari', 'Dharamshala', 'Sadar', 'Kangra', 'Himachal Pradesh', '176001'],
+      ['SOL-DEV-303', 'Govind Singh Bisht', 'Khedi', 'Mandi', 'Jhajjar', 'Jhajjar', 'Haryana', '124103'],
+      ['SOL-DEV-304', 'R. Subramanian', 'Dholakpur', 'Alwar', 'Alwar', 'Alwar', 'Rajasthan', '301001'],
+      ['JCO-DEV-501', 'Ramesh Yadav', 'Bhojpur', 'Ara', 'Ara Sadar', 'Bhojpur', 'Bihar', '802301'],
+      ['JCO-DEV-502', 'Harbans Singh', 'Kot Fatta', 'Kot Fatta', 'Bathinda', 'Bathinda', 'Punjab', '151101'],
+    ];
+    for (const [pid, father, vill, po, teh, dist, state, pin] of homeDetails) {
+      const addr = `Vill. ${vill}, PO ${po}, Teh. ${teh}, Distt. ${dist}, ${state} - ${pin}`;
+      await execute(
+        `UPDATE personnel SET father_name = ?, addr_village = ?, addr_po = ?, addr_tehsil = ?, addr_district = ?, addr_state = ?, addr_pin = ?, permanent_address = ?
+         WHERE personnel_id = ?`,
+        [father, vill, po, teh, dist, state, pin, addr, pid],
+        conn
+      );
+    }
+
     // Leave Categories: ONLY Annual, Casual, Sick, and Emergency Leave
     const categories = [
       { code: 'AL', name: 'Annual Leave', desc: 'Planned annual privilege leave as configured by unit policy.', limit: 30, maxDays: 30, doc: 0 },
@@ -619,6 +642,16 @@ async function seedIfEmpty(forceReset = false) {
       [a5s2, app5Id, officer2.userId, `${currentYear}-10-03T16:00:00Z`],
       conn
     );
+
+    // Nearest railway station on the sample applications
+    const sampleNrs = { 'SOL-DEV-301': 'Kotdwar', 'SOL-DEV-302': 'Pathankot', 'SOL-DEV-303': 'Jhajjar', 'SOL-DEV-304': 'Alwar' };
+    for (const [pid, station] of Object.entries(sampleNrs)) {
+      await execute(
+        `UPDATE leave_applications la JOIN personnel p ON p.id = la.personnel_id SET la.nrs = ? WHERE p.personnel_id = ?`,
+        [station, pid],
+        conn
+      );
+    }
 
     // Initial Audit Log
     await execute(

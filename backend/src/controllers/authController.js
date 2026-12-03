@@ -25,7 +25,8 @@ async function login(req, res) {
         p.designation,
         p.unit,
         p.contact_number,
-        p.permanent_address
+        p.permanent_address,
+        p.father_name, p.addr_village, p.addr_po, p.addr_tehsil, p.addr_district, p.addr_state, p.addr_pin
       FROM users u
       LEFT JOIN personnel p ON p.user_id = u.id
       WHERE LOWER(u.username) = LOWER(?)`,

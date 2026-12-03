@@ -1,47 +1,9 @@
-﻿import React, { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Printer, Download, X } from 'lucide-react';
-import { downloadLeaveCertificatePdf } from '../utils/pdfGenerator';
-
-/**
- * Parses address components from freeform address string
- */
-function parseAddress(addrStr) {
-  const res = { vill: 'â€”', po: 'â€”', teh: 'â€”', dist: 'â€”', state: 'â€”', pin: 'â€”', nrs: 'â€”' };
-  if (!addrStr) return res;
-  const s = String(addrStr).trim();
-
-  const pinM = s.match(/\b(\d{6})\b/);
-  if (pinM) res.pin = pinM[1];
-
-  const villM = s.match(/Vill(?:age)?\.?\s*:?\s*([^,;]+)/i);
-  if (villM) res.vill = villM[1].trim();
-
-  const poM = s.match(/(?:P\.?O\.?|Post(?:\s+Office)?)\.?\s*:?\s*([^,;]+)/i);
-  if (poM) res.po = poM[1].trim();
-
-  const tehM = s.match(/Teh(?:sil)?\.?\s*:?\s*([^,;]+)/i);
-  if (tehM) res.teh = tehM[1].trim();
-
-  const distM = s.match(/Dist(?:t|rict)?\.?\s*:?\s*([^,;]+)/i);
-  if (distM) res.dist = distM[1].trim();
-
-  const stateM = s.match(/State\.?\s*:?\s*([^,;]+)/i);
-  if (stateM) res.state = stateM[1].trim();
-
-  const parts = s.split(',').map((x) => x.trim()).filter(Boolean);
-  if (res.vill === 'â€”' && parts[0]) res.vill = parts[0].replace(/^(Vill\.?|Village)\s*/i, '');
-  if (res.po === 'â€”' && parts[1]) res.po = parts[1].replace(/^(P\.?O\.?|Post Office)\s*/i, '');
-  if (res.dist === 'â€”' && parts[2]) res.dist = parts[2].replace(/^(Dist\.?|District)\s*/i, '');
-  if (res.state === 'â€”' && parts[3]) res.state = parts[3].replace(/\d+/g, '').trim();
-
-  if (res.teh === 'â€”') res.teh = res.po !== 'â€”' ? res.po : res.vill;
-  if (res.nrs === 'â€”') res.nrs = res.dist !== 'â€”' ? res.dist : res.teh;
-
-  return res;
-}
+import { downloadLeaveCertificatePdf, getCertificateFields } from '../utils/pdfGenerator';
 
 function formatShortDate(isoStr) {
-  if (!isoStr) return 'â€”';
+  if (!isoStr) return '—';
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return isoStr;
   const day = String(d.getUTCDate()).padStart(2, '0');
@@ -51,7 +13,7 @@ function formatShortDate(isoStr) {
 }
 
 function formatFullDate(isoStr) {
-  if (!isoStr) return 'â€”';
+  if (!isoStr) return '—';
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return isoStr;
   const day = String(d.getUTCDate()).padStart(2, '0');
@@ -61,26 +23,11 @@ function formatFullDate(isoStr) {
 }
 
 function getShiftedDate(isoStr, offsetDays) {
-  if (!isoStr) return 'â€”';
+  if (!isoStr) return '—';
   const d = new Date(isoStr);
-  if (Number.isNaN(d.getTime())) return 'â€”';
+  if (Number.isNaN(d.getTime())) return '—';
   d.setUTCDate(d.getUTCDate() + offsetDays);
   return formatShortDate(d.toISOString());
-}
-
-function cleanRankAndName(name, designation) {
-  let cleanName = (name || '').replace(/\(Dev\)/gi, '').trim();
-  let rank = (designation || 'NK').trim();
-
-  const rankMatch = cleanName.match(/^(Nk\.?|Sep\.?|L\/Nk\.?|Hav\.?|Sub\.?|Capt\.?|Maj\.?|Col\.?)\s+/i);
-  if (rankMatch) {
-    if (!rank || rank === 'Signalman' || rank === 'Radio Operator') {
-      rank = rankMatch[1].replace('.', '').toUpperCase();
-    }
-    cleanName = cleanName.slice(rankMatch[0].length).trim();
-  }
-
-  return { rank: rank || 'NK', name: cleanName || 'Personnel' };
 }
 
 export default function LeaveCertificate({ application, onClose }) {
@@ -89,8 +36,8 @@ export default function LeaveCertificate({ application, onClose }) {
 
   if (!application) return null;
 
-  const { rank, name } = cleanRankAndName(application.applicant_name, application.applicant_designation);
-  const addr = parseAddress(application.applicant_permanent_address || application.contact_during_leave);
+  const addr = getCertificateFields(application);
+  const { rank, name } = addr;
 
   const startDateFormatted = formatShortDate(application.start_date);
   const endDateFormatted = formatShortDate(application.end_date);
@@ -160,7 +107,7 @@ export default function LeaveCertificate({ application, onClose }) {
         {/* Minimal Toolbar */}
         <div className="flex items-center justify-between px-6 py-3 bg-[#2B310A] text-white no-print">
           <div className="font-bold text-sm tracking-wider uppercase">
-            Leave Certificate â€” {application.application_id}
+            Leave Certificate — {application.application_id}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -231,8 +178,8 @@ export default function LeaveCertificate({ application, onClose }) {
 
               {/* Line 5: S/O Shri ... Tele No ... */}
               <div className="line text-sm md:text-base mb-2">
-                S/O Shri <span className="val font-sans font-bold underline px-1">Late Net Ram</span>{' '}
-                Tele No <span className="val font-sans font-bold underline px-1">{application.applicant_contact || 'â€”'}</span>
+                S/O Shri <span className="val font-sans font-bold underline px-1">{addr.father}</span>{' '}
+                Tele No <span className="val font-sans font-bold underline px-1">{addr.tele}</span>
               </div>
 
               {/* Line 6: Vill ... PO ... Teh ... */}
@@ -284,7 +231,6 @@ export default function LeaveCertificate({ application, onClose }) {
                   <div className="text-base font-bold text-gray-800 italic mb-1" style={{ fontFamily: 'cursive' }}>
                     {approvedOfficer?.officer_name || 'Officer Commanding'}
                   </div>
-                  <div className="font-bold">Col</div>
                   <div className="font-bold">Officer Commanding</div>
                   <div className="text-xs text-gray-700">(Signature of OC Unit)</div>
                 </div>

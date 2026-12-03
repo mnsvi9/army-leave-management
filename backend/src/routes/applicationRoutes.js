@@ -10,6 +10,7 @@ router.use(authenticate);
 
 router.get('/categories', wrap(applicationController.getActiveLeaveCategories));
 router.get('/profile', wrap(applicationController.getMyProfile));
+router.put('/profile/home', wrap(applicationController.updateMyHomeDetails));
 router.get('/balances', wrap(applicationController.getMyBalances));
 router.get('/dashboard', wrap(applicationController.getMyDashboard));
 router.get('/my', wrap(applicationController.listMyApplications));

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import Modal from '../components/Modal';
+import HomeDetailsFields, { EMPTY_HOME_DETAILS, pickHomeDetails } from '../components/HomeDetailsFields';
 import ConfirmDialog from '../components/ConfirmDialog';
 import api, { extractErrorMessage } from '../services/api';
 import { formatRole, formatDateTime } from '../utils/formatters';
@@ -26,7 +27,7 @@ const EMPTY_CREATE_FORM = {
   rank_category: '',
   unit: '',
   contact_number: '',
-  permanent_address: '',
+  ...EMPTY_HOME_DETAILS,
   is_active: '1',
 };
 
@@ -102,7 +103,7 @@ export default function AdminUsersPage() {
       rank_category: u.rank_category || 'OR',
       unit: u.unit || '',
       contact_number: u.contact_number || '',
-      permanent_address: u.permanent_address || '',
+      ...pickHomeDetails(u),
       is_active: String(u.is_active),
     });
   };
@@ -467,16 +468,6 @@ export default function AdminUsersPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Permanent Address (Optional)</label>
-              <input
-                type="text"
-                value={createForm.permanent_address}
-                onChange={(e) => setCreateForm({ ...createForm, permanent_address: e.target.value })}
-                placeholder="e.g., Vill. Rampur, Distt. Almora, Uttarakhand"
-                className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
-              />
-            </div>
-            <div>
               <label className="block text-xs font-semibold text-army-dark/80 mb-1">Account Status</label>
               <select
                 value={createForm.is_active}
@@ -488,6 +479,16 @@ export default function AdminUsersPage() {
               </select>
             </div>
           </div>
+
+          <fieldset className="rounded-xl border border-army-gray/50 p-4">
+            <legend className="px-1 text-xs font-bold uppercase tracking-wider text-army-dark/70">
+              Family & Home Address (printed on leave certificate)
+            </legend>
+            <HomeDetailsFields
+              value={createForm}
+              onChange={(next) => setCreateForm({ ...createForm, ...next })}
+            />
+          </fieldset>
 
           <div className="flex justify-end gap-3 pt-3 border-t border-army-gray/40">
             <button
@@ -612,16 +613,6 @@ export default function AdminUsersPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-army-dark/80 mb-1">Permanent Address</label>
-              <input
-                type="text"
-                value={editForm.permanent_address || ''}
-                onChange={(e) => setEditForm({ ...editForm, permanent_address: e.target.value })}
-                placeholder="e.g., Vill. Rampur, Distt. Almora, Uttarakhand"
-                className="w-full px-3 py-2 rounded-xl border border-army-gray text-sm"
-              />
-            </div>
-            <div>
               <label className="block text-xs font-semibold text-army-dark/80 mb-1">Status</label>
               <select
                 value={editForm.is_active || '1'}
@@ -633,6 +624,16 @@ export default function AdminUsersPage() {
               </select>
             </div>
           </div>
+
+          <fieldset className="rounded-xl border border-army-gray/50 p-4">
+            <legend className="px-1 text-xs font-bold uppercase tracking-wider text-army-dark/70">
+              Family & Home Address (printed on leave certificate)
+            </legend>
+            <HomeDetailsFields
+              value={editForm}
+              onChange={(next) => setEditForm({ ...editForm, ...next })}
+            />
+          </fieldset>
 
           <div className="flex justify-end gap-3 pt-3 border-t border-army-gray/40">
             <button

@@ -9,11 +9,14 @@ import {
   Clock,
   ArrowRight,
   Award,
+  Home,
+  Pencil,
 } from 'lucide-react';
 import DashboardLayout from '../layouts/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import LeaveCertificate from '../components/LeaveCertificate';
 import Modal from '../components/Modal';
+import HomeDetailsFields, { HOME_FIELDS, pickHomeDetails } from '../components/HomeDetailsFields';
 import api, { extractErrorMessage } from '../services/api';
 import { formatRole, formatDate } from '../utils/formatters';
 
@@ -36,6 +39,11 @@ export default function ProfilePage() {
   });
   const [pwdStatus, setPwdStatus] = useState({ type: '', message: '' });
   const [savingPwd, setSavingPwd] = useState(false);
+
+  const [homeOpen, setHomeOpen] = useState(false);
+  const [homeForm, setHomeForm] = useState(pickHomeDetails(null));
+  const [homeError, setHomeError] = useState('');
+  const [savingHome, setSavingHome] = useState(false);
 
   useEffect(() => {
     api
@@ -72,6 +80,27 @@ export default function ProfilePage() {
       setPwdStatus({ type: 'error', message: extractErrorMessage(err) });
     } finally {
       setSavingPwd(false);
+    }
+  };
+
+  const openHomeEdit = () => {
+    setHomeForm(pickHomeDetails(profile));
+    setHomeError('');
+    setHomeOpen(true);
+  };
+
+  const handleHomeSave = async (e) => {
+    e.preventDefault();
+    setHomeError('');
+    setSavingHome(true);
+    try {
+      const res = await api.put('/applications/profile/home', homeForm);
+      setProfile((prev) => ({ ...prev, ...res.data.profile }));
+      setHomeOpen(false);
+    } catch (err) {
+      setHomeError(extractErrorMessage(err));
+    } finally {
+      setSavingHome(false);
     }
   };
 
@@ -146,14 +175,37 @@ export default function ProfilePage() {
                 </dt>
                 <dd className="font-semibold text-army-dark mt-0.5">{profile?.contact_number || '—'}</dd>
               </div>
-              <div className="sm:col-span-2 lg:col-span-4">
-                <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">
-                  Permanent Address
-                </dt>
-                <dd className="font-semibold text-army-dark mt-0.5">
-                  {profile?.permanent_address || '—'}
-                </dd>
+            </dl>
+          </div>
+
+          {/* S/O and home address, used on the leave certificate */}
+          <div className="bg-white rounded-2xl border border-army-gray/60 p-6 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-army-gray/40">
+              <div className="flex items-center gap-2.5">
+                <Home className="w-5 h-5 text-army-mossDark" aria-hidden="true" />
+                <div>
+                  <h3 className="text-base font-bold text-army-dark">Family & Home Address</h3>
+                  <p className="text-xs text-army-dark/70">Printed on your leave certificate. Keep it correct.</p>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={openHomeEdit}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-army-gray bg-white hover:bg-[#F6F7F4] text-army-dark text-xs font-semibold transition-colors"
+              >
+                <Pencil className="w-3.5 h-3.5 text-army-mossDark" aria-hidden="true" />
+                Edit Details
+              </button>
+            </div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5 text-sm">
+              {HOME_FIELDS.map(([key, label]) => (
+                <div key={key}>
+                  <dt className="text-xs font-semibold uppercase tracking-wider text-army-dark/60">{label}</dt>
+                  <dd className={`font-semibold mt-0.5 ${profile?.[key] ? 'text-army-dark' : 'text-army-dark/45 italic'}`}>
+                    {profile?.[key] || 'Not filled in'}
+                  </dd>
+                </div>
+              ))}
             </dl>
           </div>
 
@@ -285,6 +337,41 @@ export default function ProfilePage() {
           )}
         </div>
       )}
+
+      <Modal
+        isOpen={homeOpen}
+        onClose={() => setHomeOpen(false)}
+        title="Family & Home Address"
+        subtitle="These details are printed on your leave certificate"
+        icon={Home}
+        maxWidthClass="max-w-lg"
+      >
+        {homeError && (
+          <div className="mb-4 rounded-xl px-3.5 py-2.5 text-xs flex items-start gap-2 border bg-army-dark/5 border-army-dark/30 text-army-dark">
+            <AlertCircle className="w-4 h-4 shrink-0 text-army-dark" />
+            <span>{homeError}</span>
+          </div>
+        )}
+        <form onSubmit={handleHomeSave} className="space-y-4">
+          <HomeDetailsFields value={homeForm} onChange={setHomeForm} />
+          <div className="flex justify-end gap-2 pt-3 border-t border-army-gray/40">
+            <button
+              type="button"
+              onClick={() => setHomeOpen(false)}
+              className="px-4 py-2 rounded-xl border border-army-gray text-xs font-semibold text-army-dark"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingHome}
+              className="px-5 py-2 rounded-xl bg-army-mossDark hover:bg-army-dark text-white text-xs font-semibold transition-colors disabled:opacity-60"
+            >
+              {savingHome ? 'Saving...' : 'Save Details'}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Compact Change Password Modal */}
       <Modal

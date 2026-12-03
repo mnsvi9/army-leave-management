@@ -260,6 +260,11 @@ export default function OfficerReviewPage() {
                       </p>
                       <p className="text-sm text-army-dark bg-[#F6F7F4] rounded-xl border border-army-gray/40 p-3">
                         {selectedApp.contact_during_leave}
+                        {selectedApp.nrs && (
+                          <span className="block mt-1 text-xs">
+                            <strong>NRS:</strong> {selectedApp.nrs}
+                          </span>
+                        )}
                       </p>
                     </div>
                   </div>

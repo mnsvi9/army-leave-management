@@ -1,6 +1,7 @@
 const { queryOne, queryAll, execute, withTransaction } = require('../database/db');
 const { calculateInclusiveDays, nowIso } = require('../utils/dateUtils');
 const { logAudit, getRequestIp } = require('../services/auditService');
+const { validateHomeDetails, saveHomeDetails } = require('../utils/homeDetails');
 const {
   generateApplicationCode,
   getFullApplicationDetails,
@@ -213,6 +214,7 @@ async function createApplication(req, res) {
     contact_during_leave,
     contact_phone,
     leave_address,
+    nrs,
     save_as_draft = false,
   } = req.body || {};
 
@@ -228,6 +230,10 @@ async function createApplication(req, res) {
   }
   if (!PHONE_RE.test(String(contact_phone).trim())) {
     return res.status(400).json({ error: PHONE_ERROR });
+  }
+  const cleanNrs = nrs ? String(nrs).trim() : '';
+  if (!cleanNrs || cleanNrs.length > 150) {
+    return res.status(400).json({ error: 'NRS (nearest railway station) is required.' });
   }
 
   const totalDays = calculateInclusiveDays(start_date, end_date);
@@ -274,8 +280,8 @@ async function createApplication(req, res) {
     const resInsert = await execute(
       `INSERT INTO leave_applications (
         application_id, personnel_id, category_id, workflow_id, start_date, end_date, total_days,
-        reason, contact_during_leave, status, submitted_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        reason, contact_during_leave, nrs, status, submitted_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         applicationCode,
         personnelId,
@@ -286,6 +292,7 @@ async function createApplication(req, res) {
         totalDays,
         String(reason).trim(),
         String(resolvedContact).trim(),
+        cleanNrs,
         initialStatus,
         save_as_draft ? null : now,
         now,
@@ -353,6 +360,9 @@ async function submitDraftApplication(req, res) {
   if (app.status !== 'Draft') {
     return res.status(400).json({ error: 'Only Draft applications can be submitted.' });
   }
+  if (!app.nrs) {
+    return res.status(400).json({ error: 'Edit the draft and add the NRS (nearest railway station) before submitting.' });
+  }
 
   const now = nowIso();
   const defaultWf = await selectWorkflowForCategory(app.category_id, null, await getApplicantGroup(app.personnel_id));
@@ -417,6 +427,7 @@ async function updateAndResubmitApplication(req, res) {
     contact_during_leave = app.contact_during_leave,
     contact_phone,
     leave_address,
+    nrs = app.nrs,
     resubmit = true,
   } = req.body || {};
 
@@ -427,6 +438,10 @@ async function updateAndResubmitApplication(req, res) {
 
   if (contact_phone !== undefined && !PHONE_RE.test(String(contact_phone).trim())) {
     return res.status(400).json({ error: PHONE_ERROR });
+  }
+  const cleanNrs = nrs ? String(nrs).trim() : '';
+  if (resubmit && !cleanNrs) {
+    return res.status(400).json({ error: 'NRS (nearest railway station) is required.' });
   }
 
   const totalDays = calculateInclusiveDays(start_date, end_date);
@@ -454,7 +469,7 @@ async function updateAndResubmitApplication(req, res) {
     await execute(
       `UPDATE leave_applications
        SET category_id = ?, start_date = ?, end_date = ?, total_days = ?,
-           reason = ?, contact_during_leave = ?, status = ?,
+           reason = ?, contact_during_leave = ?, nrs = ?, status = ?,
            submitted_at = COALESCE(submitted_at, ?), updated_at = ?
        WHERE id = ?`,
       [
@@ -464,6 +479,7 @@ async function updateAndResubmitApplication(req, res) {
         totalDays,
         String(reason).trim(),
         String(resolvedContact).trim(),
+        cleanNrs || null,
         nextStatus,
         resubmit ? now : null,
         now,
@@ -548,7 +564,36 @@ async function cancelApplication(req, res) {
   return res.json({ application: await getFullApplicationDetails(app.id) });
 }
 
+// Lets anyone with a personnel record keep their own S/O and home address current.
+async function updateMyHomeDetails(req, res) {
+  if (!req.user.personnel_record_id) {
+    return res.status(400).json({ error: 'No personnel record is linked to your account.' });
+  }
+  const homeError = validateHomeDetails(req.body);
+  if (homeError) {
+    return res.status(400).json({ error: homeError });
+  }
+  await saveHomeDetails(null, req.user.id, req.body || {});
+  await logAudit({
+    actorUserId: req.user.id,
+    actorUsername: req.user.username,
+    actorRole: req.user.role,
+    action: 'PROFILE_HOME_DETAILS_UPDATED',
+    targetType: 'user',
+    targetId: req.user.id,
+    ipAddress: getRequestIp(req),
+  });
+  const profile = await queryOne(
+    `SELECT u.id, u.username, u.role, p.personnel_id, p.full_name, p.designation, p.unit, p.contact_number, p.permanent_address,
+            p.father_name, p.addr_village, p.addr_po, p.addr_tehsil, p.addr_district, p.addr_state, p.addr_pin
+     FROM users u JOIN personnel p ON p.user_id = u.id WHERE u.id = ?`,
+    [req.user.id]
+  );
+  return res.json({ profile });
+}
+
 module.exports = {
+  updateMyHomeDetails,
   getMyProfile,
   getMyBalances,
   getActiveLeaveCategories,
