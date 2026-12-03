@@ -68,7 +68,7 @@ function UnitSummary() {
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
               {stats.pending_by_officer.map((o) => (
                 <li key={o.label} className="text-center">
-                  <p className="text-xs font-bold uppercase tracking-wider text-army-dark border-b-2 border-army-mossDark/70 pb-1 mb-2">
+                  <p className="text-sm font-bold text-army-dark border-b-2 border-army-mossDark/70 pb-1 mb-2">
                     {o.label}
                   </p>
                   <p
