@@ -24,20 +24,19 @@ async function getLoginStats(req, res) {
     );
 
     const pending = await queryAll(
-      `SELECT p.full_name, p.designation,
-              CAST(COALESCE(SUM(aoa.decision_status = 'Pending Review'), 0) AS UNSIGNED) AS pending
+      // No names on this public page: officers are shown as OFF1, OFF2... in a fixed order.
+      `SELECT CAST(COALESCE(SUM(aoa.decision_status = 'Pending Review'), 0) AS UNSIGNED) AS pending
        FROM users u
-       JOIN personnel p ON p.user_id = u.id
        LEFT JOIN application_officer_assignments aoa ON aoa.officer_user_id = u.id
        WHERE u.role = 'approving_officer' AND u.is_active = 1
-       GROUP BY u.id, p.full_name, p.designation
-       ORDER BY pending DESC, p.full_name`
+       GROUP BY u.id
+       ORDER BY u.id`
     );
 
     return res.json({
       strength: { total: members.length, ...countByRank(members) },
       on_leave: { total: onLeave.length, ...countByRank(onLeave) },
-      pending_by_officer: pending.map((o) => ({ ...o, pending: Number(o.pending) })),
+      pending_by_officer: pending.map((o, i) => ({ label: `OFF${i + 1}`, pending: Number(o.pending) })),
     });
   } catch (err) {
     console.error('Login stats failed:', err);

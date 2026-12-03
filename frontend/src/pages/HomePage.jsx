@@ -61,27 +61,26 @@ function UnitSummary() {
       </StatBox>
 
       <div className="md:col-span-2">
-        <StatBox icon={ClipboardList} title="Pending Approvals by Officer">
+        <StatBox icon={ClipboardList} title="Leave Requests Pending by Officer">
           {!stats ? null : stats.pending_by_officer.length === 0 ? (
             <p className="text-sm text-army-dark/65">No approving officers configured.</p>
           ) : (
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {stats.pending_by_officer.map((o, i) => (
-                <li
-                  key={i}
-                  className="flex items-center gap-3 rounded-xl bg-[#F6F7F4] border border-army-gray/40 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-army-dark truncate">{o.full_name}</p>
-                    <p className="text-2xs text-army-dark/65 truncate">{o.designation}</p>
-                  </div>
-                  <span
-                    className={`ml-auto min-w-[2rem] text-center px-2 py-0.5 rounded-full text-sm font-bold ${
-                      o.pending > 0 ? 'bg-army-mossDark text-white' : 'bg-army-gray/30 text-army-dark/70'
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-3">
+              {stats.pending_by_officer.map((o) => (
+                <li key={o.label} className="text-center">
+                  <p className="text-xs font-bold uppercase tracking-wider text-army-dark border-b-2 border-army-mossDark/70 pb-1 mb-2">
+                    {o.label}
+                  </p>
+                  <p
+                    className={`rounded-xl border-2 py-3 text-2xl font-bold ${
+                      o.pending > 0
+                        ? 'border-army-mossDark bg-army-mossDark text-white'
+                        : 'border-army-gray/60 bg-[#F6F7F4] text-army-dark/60'
                     }`}
+                    aria-label={`${o.label}: ${o.pending} pending`}
                   >
                     {o.pending}
-                  </span>
+                  </p>
                 </li>
               ))}
             </ul>
@@ -113,22 +112,13 @@ export default function HomePage() {
           <UnitSummary />
         </div>
 
-        <section className="order-1 lg:order-2 w-full rounded-2xl border border-army-gray/60 bg-white shadow-xl p-6">
-          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-army-dark">
-            <LogIn className="w-4 h-4 text-army-mossDark" aria-hidden="true" />
-            Login
-          </h2>
-          <p className="text-sm text-army-dark/70 mt-3">
-            Sign in to apply for leave, review applications or manage the unit.
-          </p>
-          <Link
-            to="/login"
-            className="mt-5 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-army-mossDark hover:bg-army-dark text-white font-semibold text-sm transition-colors"
-          >
-            <LogIn className="w-4 h-4" aria-hidden="true" />
-            Login
-          </Link>
-        </section>
+        <Link
+          to="/login"
+          className="order-1 lg:order-2 w-full inline-flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl bg-army-mossDark hover:bg-army-dark text-white font-bold text-base shadow-xl transition-colors"
+        >
+          <LogIn className="w-5 h-5" aria-hidden="true" />
+          Login
+        </Link>
       </main>
     </div>
   );
