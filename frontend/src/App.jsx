@@ -75,7 +75,7 @@ export default function App() {
           <Route
             path="/personnel/apply"
             element={
-              <ProtectedRoute allowedRoles={['personnel']}>
+              <ProtectedRoute allowedRoles={['personnel', 'approving_officer']}>
                 <ApplyLeavePage />
               </ProtectedRoute>
             }
@@ -83,7 +83,7 @@ export default function App() {
           <Route
             path="/personnel/applications"
             element={
-              <ProtectedRoute allowedRoles={['personnel']}>
+              <ProtectedRoute allowedRoles={['personnel', 'approving_officer']}>
                 <MyApplicationsPage />
               </ProtectedRoute>
             }

@@ -407,7 +407,7 @@ export default function ApplicationDetailsPage() {
 
               {!visibleRemarks || visibleRemarks.length === 0 ? (
                 <p className="text-sm text-army-dark/65">No remarks recorded yet.</p>
-              ) : user?.role === 'personnel' ? (
+              ) : user?.role === 'personnel' || isOwner ? (
                 <RemarksFlowchart remarks={visibleRemarks} status={application.status} />
               ) : (
                 <div className="space-y-3">

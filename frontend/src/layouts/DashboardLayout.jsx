@@ -36,6 +36,8 @@ function getNavItems(role) {
       { to: '/officer', label: 'Officer Dashboard', icon: LayoutDashboard, end: true },
       { to: '/officer/reviews', label: 'Review Applications', icon: CheckSquare },
       { to: '/officer/history', label: 'History', icon: History },
+      { to: '/personnel/apply', label: 'Apply for Leave', icon: FilePlus2 },
+      { to: '/personnel/applications', label: 'My Leave Applications', icon: ClipboardList },
       { to: '/profile', label: 'My Profile', icon: UserCircle },
     ];
   }

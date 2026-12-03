@@ -129,6 +129,30 @@ async function selectWorkflowForCategory(categoryId, conn = null) {
   );
 }
 
+// When an approving officer applies, only officers above them in the chain review it.
+// The chain's stage order is the seniority order (stage 1 = most junior).
+async function limitStagesForOfficerApplicant(conn, applicationRow, stages) {
+  const applicant = await queryOne(
+    `SELECT u.id, u.role FROM personnel p JOIN users u ON u.id = p.user_id WHERE p.id = ?`,
+    [applicationRow.personnel_id],
+    conn
+  );
+  if (!applicant || applicant.role !== 'approving_officer') {
+    return stages;
+  }
+
+  const ownIndex = stages.map((s) => s.officer_user_id).lastIndexOf(applicant.id);
+  const seniors = stages.slice(ownIndex + 1).filter((s) => s.officer_user_id !== applicant.id);
+  if (seniors.length === 0) {
+    const err = new Error(
+      'There is no senior officer above you in the approval chain. Ask the Administrator to add one to the workflow.'
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  return seniors.map((s, idx) => ({ ...s, stage_order: idx + 1 }));
+}
+
 async function initializeAndForwardStageOne(
   conn,
   { applicationRow, workflowId, customStages, staffUser, verificationRemarks }
@@ -210,6 +234,8 @@ async function initializeAndForwardStageOne(
       is_required: st.is_required,
     }));
   }
+
+  stages = await limitStagesForOfficerApplicant(conn, applicationRow, stages);
 
   await execute(`DELETE FROM application_officer_assignments WHERE application_id = ?`, [applicationRow.id], conn);
 

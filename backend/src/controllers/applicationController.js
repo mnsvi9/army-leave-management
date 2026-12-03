@@ -189,7 +189,7 @@ async function getApplicationDetails(req, res) {
     return res.status(403).json({ error: 'You may only view your own leave applications.' });
   }
 
-  if (req.user.role === 'approving_officer') {
+  if (req.user.role === 'approving_officer' && details.applicant_user_id !== req.user.id) {
     const isAssigned = details.assignments.some((a) => a.officer_user_id === req.user.id);
     const hasPastDecision = details.decisions.some((d) => d.officer_user_id === req.user.id);
     if (!isAssigned && !hasPastDecision) {
