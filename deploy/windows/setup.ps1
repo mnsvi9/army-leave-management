@@ -81,7 +81,8 @@ function RunLive([string]$exe, [string[]]$arguments) {
   $old = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    & $exe @arguments
+    # Out-Host: otherwise PowerShell captures the output into the return value and the window looks frozen
+    & $exe @arguments 2>&1 | ForEach-Object { "$_" } | Out-Host
     return $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $old
