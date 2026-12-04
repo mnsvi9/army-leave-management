@@ -364,7 +364,7 @@ FLUSH PRIVILEGES;
 
   # 11 -----------------------------------------------------------------
   if (-not $SkipApache) {
-    Step 'Configuring Apache as a reverse proxy'
+    Step 'Configuring Apache (website in htdocs, /api forwarded to Node.js)'
     $conf = Join-Path $ApachePath 'conf\httpd.conf'
     $backup = "$conf.before-unit-leave"
     if (-not (Test-Path $backup)) { Copy-Item $conf $backup }
@@ -379,14 +379,27 @@ FLUSH PRIVILEGES;
     if ($text -notmatch '(?m)^Include conf/extra/unit-leave\.conf') {
       $text = $text.TrimEnd() + "`r`n`r`n# Unit Leave Management System`r`nInclude conf/extra/unit-leave.conf`r`n"
     }
+    # Website files go into htdocs; the original htdocs is kept once as htdocs.before-unit-leave.
+    $htdocs = Join-Path $ApachePath 'htdocs'
+    $htdocsBackup = Join-Path $ApachePath 'htdocs.before-unit-leave'
+    if ((Test-Path $htdocs) -and -not (Test-Path $htdocsBackup)) { Copy-Item $htdocs $htdocsBackup -Recurse }
+    New-Item -ItemType Directory -Force -Path $htdocs | Out-Null
+    Get-ChildItem $htdocs -Force | Remove-Item -Recurse -Force
+    Copy-Item (Join-Path $Root 'frontend\dist\*') $htdocs -Recurse -Force
+    if (-not (Test-Path (Join-Path $htdocs 'index.html'))) { Fail "Copying the website into $htdocs failed." 'Check that frontend\dist exists (step 9) and that no program has files in htdocs open.' }
+    Ok "Website copied to $htdocs (original kept in htdocs.before-unit-leave)"
     $site = @"
 # Unit Leave Management System - written by deploy\windows\setup.ps1 (re-running it overwrites this file)
-# Apache receives every request and forwards it to the Node.js server on this PC.
+# Apache serves the website from htdocs and forwards /api to the Node.js server on this PC.
 ProxyRequests Off
 ProxyPreserveHost On
 ProxyTimeout 120
-ProxyPass        / http://127.0.0.1:$AppPort/
-ProxyPassReverse / http://127.0.0.1:$AppPort/
+ProxyPass        /api http://127.0.0.1:$AppPort/api
+ProxyPassReverse /api http://127.0.0.1:$AppPort/api
+<Directory "`${SRVROOT}/htdocs">
+    # Page addresses like /login or /dashboard are handled by the React app
+    FallbackResource /index.html
+</Directory>
 "@
     $enc = New-Object System.Text.UTF8Encoding($false)
     [System.IO.File]::WriteAllText((Join-Path $ApachePath 'conf\extra\unit-leave.conf'), $site, $enc)
@@ -412,7 +425,11 @@ ProxyPassReverse / http://127.0.0.1:$AppPort/
     if (-not $r -or $r.StatusCode -ne 200) {
       Fail "Apache is running but http://localhost:$HttpPort/api/health does not answer." "Check $ApachePath\logs\error.log. 'proxy: ... failed' means mod_proxy_http is not loaded or the Node.js server stopped."
     }
-    Ok "Apache service 'Apache2.4' running, forwarding port $HttpPort to the app"
+    try { $p = Invoke-WebRequest -Uri "http://127.0.0.1:$HttpPort/login" -UseBasicParsing -TimeoutSec 10 } catch { $p = $null }
+    if (-not $p -or $p.Content -notmatch '<div id="root">') {
+      Fail "Apache answers the API but not the website pages from htdocs." "Check that $htdocs contains index.html and that httpd.conf has DocumentRoot `"`${SRVROOT}/htdocs`". See $ApachePath\logs\error.log."
+    }
+    Ok "Apache service 'Apache2.4' running: website from htdocs, /api forwarded to Node.js"
   }
 
   # 12 -----------------------------------------------------------------

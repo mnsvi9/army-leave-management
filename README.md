@@ -228,7 +228,7 @@ It asks for the MariaDB root password once, then:
 3. Creates the `army_leave_management` database and an `alm` account with a generated password (stored only in `backend\.env`).
 4. Builds the website.
 5. Runs the server in the background as the scheduled task `UnitLeaveManagement`, which starts at every boot and restarts the server if it stops.
-6. Configures Apache as a reverse proxy to the app and installs it as the `Apache2.4` service. The original `httpd.conf` is kept as `httpd.conf.before-unit-leave`.
+6. Copies the built website into `C:\Apache24\htdocs` and configures Apache to serve it, forwarding only `/api` requests to the Node.js server. It also installs Apache as the `Apache2.4` service. The originals are kept as `htdocs.before-unit-leave` and `httpd.conf.before-unit-leave`.
 7. Opens the firewall port for Domain and Private networks.
 
 Each step prints `OK` or stops with **SETUP FAILED**, the problem and the fix. Fix it and run the same command again; it is safe to repeat.
@@ -250,7 +250,7 @@ To make the backup on the old server: `mysqldump -u root -p army_leave_managemen
 
 ### Updating and maintenance
 
-- **Update:** `git pull`, then run the setup command again. Data is kept.
+- **Update:** `git pull`, then run the setup command again. It rebuilds the website, copies it into `htdocs` again and keeps the data.
 - **Server log:** `logs\server.log` in the project folder.
 - **Apache log:** `C:\Apache24\logs\error.log`.
 - **Restart the app:** run the setup command again, or reboot the PC.
