@@ -14,14 +14,15 @@ A web-based leave management system for a military unit, built for the **Simulat
 4. [Architecture](#architecture)
 5. [Requirements](#requirements)
 6. [Installation](#installation)
-7. [Configuration](#configuration)
-8. [Running the application](#running-the-application)
-9. [Sample accounts](#sample-accounts)
-10. [Database](#database)
-11. [Network access](#network-access)
-12. [Project structure](#project-structure)
-13. [Troubleshooting](#troubleshooting)
-14. [Security notes](#security-notes)
+7. [Deploying on Windows with Apache](#deploying-on-windows-with-apache)
+8. [Configuration](#configuration)
+9. [Running the application](#running-the-application)
+10. [Sample accounts](#sample-accounts)
+11. [Database](#database)
+12. [Network access](#network-access)
+13. [Project structure](#project-structure)
+14. [Troubleshooting](#troubleshooting)
+15. [Security notes](#security-notes)
 
 ---
 
@@ -189,6 +190,71 @@ Army Leave Management server listening on http://0.0.0.0:5050
 Open from any device on the same LAN:
   - [en0] http://192.168.1.10:5050
 ```
+
+## Deploying on Windows with Apache
+
+One PowerShell command sets up a Windows 10/11 PC as the server, with Apache in front of the app.
+
+### 1. Install the prerequisites (once)
+
+| Software | Where | Notes |
+|---|---|---|
+| Git | https://git-scm.com/download/win | Default options |
+| Node.js 22 LTS or newer | https://nodejs.org | Default options |
+| MariaDB Server (MSI) | https://mariadb.org/download | Set a **root password** and keep **Install as service** ticked |
+| Apache 2.4 Win64 | https://www.apachelounge.com/download/ | Extract the `Apache24` folder to `C:\` so `C:\Apache24\bin\httpd.exe` exists |
+| Visual C++ Redistributable x64 | https://aka.ms/vs/17/release/vc_redist.x64.exe | Needed by Apache |
+
+### 2. Clone the repository
+
+```powershell
+cd C:\
+git clone https://github.com/mnsvi9/army-leave-management.git
+cd army-leave-management
+```
+
+### 3. Run the setup command
+
+Open **Windows PowerShell as Administrator** (right-click, *Run as administrator*), go to the project folder and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\setup.ps1
+```
+
+It asks for the MariaDB root password once, then:
+
+1. Checks Node.js, MariaDB and Apache (and that port 80 is free).
+2. Installs dependencies and creates `backend\.env` with a random JWT secret.
+3. Creates the `army_leave_management` database and an `alm` account with a generated password (stored only in `backend\.env`).
+4. Builds the website.
+5. Runs the server in the background as the scheduled task `UnitLeaveManagement`, which starts at every boot and restarts the server if it stops.
+6. Configures Apache as a reverse proxy to the app and installs it as the `Apache2.4` service. The original `httpd.conf` is kept as `httpd.conf.before-unit-leave`.
+7. Opens the firewall port for Domain and Private networks.
+
+Each step prints `OK` or stops with **SETUP FAILED**, the problem and the fix. Fix it and run the same command again; it is safe to repeat.
+
+When it finishes, it prints the addresses: `http://localhost` on the server, and `http://<server-ip>` for the other PCs on the LAN.
+
+### Options
+
+| Option | Example | Purpose |
+|---|---|---|
+| `-ImportSql` | `-ImportSql D:\backup.sql` | Load a backup from the old server, including its users and leave records |
+| `-HttpPort` | `-HttpPort 8080` | Serve on another port, for example when IIS uses 80 |
+| `-ApachePath` | `-ApachePath D:\Apache24` | Apache is not in `C:\Apache24` |
+| `-SkipApache` | `-SkipApache` | No Apache; serve directly from Node.js on port 5050 |
+
+Example: `powershell -ExecutionPolicy Bypass -File .\deploy\windows\setup.ps1 -ImportSql D:\backup.sql`
+
+To make the backup on the old server: `mysqldump -u root -p army_leave_management > backup.sql`
+
+### Updating and maintenance
+
+- **Update:** `git pull`, then run the setup command again. Data is kept.
+- **Server log:** `logs\server.log` in the project folder.
+- **Apache log:** `C:\Apache24\logs\error.log`.
+- **Restart the app:** run the setup command again, or reboot the PC.
+- **Network marked Public:** other PCs are blocked; run `Set-NetConnectionProfile -Name "<network name>" -NetworkCategory Private`.
 
 ---
 
